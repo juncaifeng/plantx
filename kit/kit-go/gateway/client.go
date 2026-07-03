@@ -56,11 +56,12 @@ func (c *Client) ListApplications(ctx context.Context) ([]*api.Application, erro
 }
 
 // RegisterService registers a backend service with the registry.
-func (c *Client) RegisterService(ctx context.Context, name, grpcHost, restPrefix, applicationID, applicationKey string) (*api.Service, error) {
+func (c *Client) RegisterService(ctx context.Context, name, grpcHost, restPrefix, restHost, applicationID, applicationKey string) (*api.Service, error) {
 	return c.client.RegisterService(ctx, &api.RegisterServiceRequest{
 		Name:           name,
 		GrpcHost:       grpcHost,
 		RestPrefix:     restPrefix,
+		RestHost:       restHost,
 		ApplicationId:  applicationID,
 		ApplicationKey: applicationKey,
 	})

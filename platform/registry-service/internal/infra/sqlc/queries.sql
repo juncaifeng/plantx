@@ -1,9 +1,10 @@
 -- name: UpsertService :one
-INSERT INTO registry_services (name, grpc_host, rest_prefix, application_id, status)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO registry_services (name, grpc_host, rest_prefix, rest_host, application_id, status)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (name) DO UPDATE SET
     grpc_host = EXCLUDED.grpc_host,
     rest_prefix = EXCLUDED.rest_prefix,
+    rest_host = EXCLUDED.rest_host,
     application_id = EXCLUDED.application_id,
     status = EXCLUDED.status,
     updated_at = now()

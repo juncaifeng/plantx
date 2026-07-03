@@ -182,7 +182,7 @@ func (r *InMemoryRepo) GetApplicationMicroApps(_ context.Context, applicationID 
 }
 
 // RegisterService registers a service, replacing any existing entry with the same name.
-func (r *InMemoryRepo) RegisterService(_ context.Context, name, grpcHost, restPrefix, applicationID string) (*domain.Service, error) {
+func (r *InMemoryRepo) RegisterService(_ context.Context, name, grpcHost, restPrefix, restHost, applicationID string) (*domain.Service, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -190,6 +190,7 @@ func (r *InMemoryRepo) RegisterService(_ context.Context, name, grpcHost, restPr
 		if svc.Name == name {
 			svc.GrpcHost = grpcHost
 			svc.RestPrefix = restPrefix
+			svc.RestHost = restHost
 			svc.Routes = []*domain.Route{{Path: restPrefix, Method: "*"}}
 			svc.ApplicationID = applicationID
 			svc.ApplicationKey = r.applicationKeyLocked(applicationID)
@@ -202,6 +203,7 @@ func (r *InMemoryRepo) RegisterService(_ context.Context, name, grpcHost, restPr
 		Name:           name,
 		GrpcHost:       grpcHost,
 		RestPrefix:     restPrefix,
+		RestHost:       restHost,
 		Routes:         []*domain.Route{{Path: restPrefix, Method: "*"}},
 		ApplicationID:  applicationID,
 		ApplicationKey: r.applicationKeyLocked(applicationID),

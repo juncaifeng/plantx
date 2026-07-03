@@ -381,6 +381,7 @@ gateway.AutoRegister("order-service",
     }),
     gateway.WithGRPCHost("order-service:8080"),
     gateway.WithRESTPrefix("/api/order/v1"),
+    gateway.WithRESTHost("order-service:8081"),
     gateway.WithRegistryAddr("registry-service:8080"),
 )
 ```
@@ -390,6 +391,7 @@ gateway.AutoRegister("order-service",
 - Registry address: env `REGISTRY_SERVICE_GRPC_ADDR`, default `registry-service:8080`
 - gRPC host: env `<SERVICE_UPPER>_GRPC_HOST`, default `<service-name>:8080`
 - REST prefix: env `<SERVICE_UPPER>_REST_PREFIX`, default `/api/<base>/v1` (strips `-service`)
+- REST host: env `<SERVICE_UPPER>_REST_HOST`, default empty (the gateway falls back to `<service-name>:8081`)
 
 For `order-service`, the default REST prefix is `/api/order/v1`.
 
@@ -406,7 +408,13 @@ Create `config/service.yaml`:
 ```yaml
 service:
   name: order-service
+  # grpc_host is used for service-to-service gRPC calls.
   grpc_host: ${ORDER_SERVICE_GRPC_HOST:-order-service:8080}
+  # rest_host is the HTTP upstream used by the platform nginx gateway.
+  # Set it when the service runs on a non-standard port or outside the
+  # default Docker network (e.g. 192.168.70.28:8080). Leave empty to use
+  # the default <service-name>:8081.
+  rest_host: ${ORDER_SERVICE_REST_HOST:-}
   rest_prefix: /api/order/v1
   registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
 
@@ -534,6 +542,11 @@ Routes are sorted by depth so more specific paths are matched first (`/novaai/em
 
 `registry-service` records the service's `rest_prefix` as a wildcard route (`{Path: svc.RestPrefix, Method: "*"}`). Individual REST paths are handled by each service's own grpc-gateway. The platform API gateway (nginx/apisix) uses registry data to route `/api/order/v1/...` to the backend.
 
+The gateway upstream is determined as follows:
+
+1. If the service registered a non-empty `rest_host`, use it as the upstream (e.g. `192.168.70.28:8080`).
+2. Otherwise fall back to `<service-name>:8081` for standard PlantX Docker deployments.
+
 ### 4.7 Declare Permissions
 
 In the proto file:
@@ -650,7 +663,7 @@ Authentication and authorization are optional at runtime unless the correspondin
 | Menu missing after service restart | Menus are upserted by `(application_id, label_key, route)`; verify the menu still has the same key/route and the service lifecycle workflow completed |
 | Duplicate menus after restart | Should not happen with menu upsert; check migration `008_menus_upsert` has been applied |
 | Permission denied | Verify proto authz action and IAM role assignment |
-| Route not proxied | Verify `registry-service` has the service's `rest_prefix` and nginx/apisix has synced routes |
+| Route not proxied / 502 from nginx | Verify `registry-service` has the service's `rest_prefix`; check that `rest_host` matches the service's real HTTP host:port (defaults to `<service-name>:8081`); confirm nginx-sync has reloaded routes |
 | Nested menu not shown | Verify the parent menu is declared first, `parent_label_key` matches the parent's `label_key`, and both are in the same application |
 | ABAC policy not enforced | Verify `IAM_URL` is set in the backend, the policy's permission/conditions match, and the user JWT contains the expected attributes |
 

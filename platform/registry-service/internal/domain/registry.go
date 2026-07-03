@@ -65,6 +65,7 @@ type Service struct {
 	Name           string
 	GrpcHost       string
 	RestPrefix     string
+	RestHost       string
 	Routes         []*Route
 	MicroApps      []*MicroApp
 	Policy         *RoutePolicy
@@ -100,7 +101,7 @@ type Repository interface {
 	GetApplicationMicroApps(ctx context.Context, applicationID string) ([]*MicroApp, error)
 
 	// Services
-	RegisterService(ctx context.Context, name, grpcHost, restPrefix, applicationID string) (*Service, error)
+	RegisterService(ctx context.Context, name, grpcHost, restPrefix, restHost, applicationID string) (*Service, error)
 	DeregisterService(ctx context.Context, id string) error
 	UpdateServiceStatus(ctx context.Context, name string, status ResourceStatus) (*Service, error)
 	GetService(ctx context.Context, id string) (*Service, error)

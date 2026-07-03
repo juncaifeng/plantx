@@ -18,6 +18,7 @@ type ServiceConfig struct {
 	Name         string `yaml:"name"`
 	GRPCHost     string `yaml:"grpc_host"`
 	RESTPrefix   string `yaml:"rest_prefix"`
+	RESTHost     string `yaml:"rest_host"`
 	RegistryAddr string `yaml:"registry_addr"`
 	IAMAddr      string `yaml:"iam_addr"`
 }
@@ -101,6 +102,7 @@ func expandConfig(cfg *Config) {
 	cfg.Service.Name = expandEnv(cfg.Service.Name)
 	cfg.Service.GRPCHost = expandEnv(cfg.Service.GRPCHost)
 	cfg.Service.RESTPrefix = expandEnv(cfg.Service.RESTPrefix)
+	cfg.Service.RESTHost = expandEnv(cfg.Service.RESTHost)
 	cfg.Service.RegistryAddr = expandEnv(cfg.Service.RegistryAddr)
 	cfg.Service.IAMAddr = expandEnv(cfg.Service.IAMAddr)
 
@@ -189,6 +191,9 @@ func AutoRegisterFromConfig(path string) (server.GatewayRegistrar, error) {
 	}
 	if cfg.Service.RESTPrefix != "" {
 		opts = append(opts, WithRESTPrefix(cfg.Service.RESTPrefix))
+	}
+	if cfg.Service.RESTHost != "" {
+		opts = append(opts, WithRESTHost(cfg.Service.RESTHost))
 	}
 
 	if cfg.Application.Key != "" {

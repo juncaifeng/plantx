@@ -301,6 +301,7 @@ export function RegistryAdminPage() {
     { title: 'Name', dataIndex: 'name', key: 'name' },
     { title: 'gRPC Host', dataIndex: 'grpcHost', key: 'grpcHost' },
     { title: 'REST Prefix', dataIndex: 'restPrefix', key: 'restPrefix' },
+    { title: 'REST Host', dataIndex: 'restHost', key: 'restHost' },
     {
       title: 'Routes',
       key: 'routes',
