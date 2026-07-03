@@ -96,7 +96,7 @@ func (h *Handler) GetApplicationMicroApps(ctx context.Context, req *api.GetAppli
 
 // RegisterService registers a backend service.
 func (h *Handler) RegisterService(ctx context.Context, req *api.RegisterServiceRequest) (*api.Service, error) {
-	svc, err := h.registry.RegisterService(ctx, req.GetName(), req.GetGrpcHost(), req.GetRestPrefix(), req.GetApplicationId())
+	svc, err := h.registry.RegisterService(ctx, req.GetName(), req.GetGrpcHost(), req.GetRestPrefix(), req.GetRestHost(), req.GetApplicationId())
 	if err != nil {
 		return nil, err
 	}
@@ -417,6 +417,7 @@ func toProtoService(svc *domain.Service) *api.Service {
 		Name:           svc.Name,
 		GrpcHost:       svc.GrpcHost,
 		RestPrefix:     svc.RestPrefix,
+		RestHost:       svc.RestHost,
 		Routes:         routes,
 		MicroApps:      microApps,
 		ApplicationId:  svc.ApplicationID,

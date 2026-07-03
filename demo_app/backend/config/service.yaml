@@ -1,6 +1,10 @@
 service:
   name: demo-service
+  # grpc_host is used for service-to-service gRPC calls.
   grpc_host: ${DEMO_SERVICE_GRPC_HOST:-demo-service:8080}
+  # rest_host is the HTTP upstream used by the platform nginx gateway.
+  # Leave empty to use the default <service-name>:8081.
+  rest_host: ${DEMO_SERVICE_REST_HOST:-}
   rest_prefix: /api/demo/v1
   registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
   iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
@@ -37,12 +41,18 @@ micro_apps:
     upstream: ${DEMO_UI_UPSTREAM:-demo-ui:80}
 
 menus:
+  - label_key: nav.demo
+    icon: AppstoreOutlined
+    sort_order: 0
+    require_permission: item:list
+
   - label_key: nav.demo.home
     route: /demo
     icon: HomeOutlined
     sort_order: 10
     micro_app_name: demo-ui
     require_permission: item:list
+    parent_label_key: nav.demo
 
   - label_key: nav.demo.config
     route: /demo/config
@@ -50,6 +60,7 @@ menus:
     sort_order: 20
     micro_app_name: demo-ui
     require_permission: setting:list
+    parent_label_key: nav.demo
 
   - label_key: nav.demo.system
     route: /demo/system
@@ -57,3 +68,4 @@ menus:
     sort_order: 30
     micro_app_name: demo-ui
     require_permission: setting:admin
+    parent_label_key: nav.demo

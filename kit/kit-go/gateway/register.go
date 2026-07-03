@@ -26,6 +26,7 @@ type Menu struct {
 	Route             string
 	Icon              string
 	ParentID          string
+	ParentLabelKey    string
 	SortOrder         int32
 	MicroAppName      string
 	RequirePermission string
@@ -76,6 +77,7 @@ type options struct {
 	registryAddr string
 	grpcHost     string
 	restPrefix   string
+	restHost     string
 	microApps    []*MicroApp
 	menus        []*Menu
 	application  *Application
@@ -123,6 +125,14 @@ func WithRESTPrefix(prefix string) Option {
 	}
 }
 
+// WithRESTHost overrides the HTTP upstream host advertised to the registry.
+// If empty, the gateway falls back to <service-name>:8081.
+func WithRESTHost(host string) Option {
+	return func(o *options) {
+		o.restHost = host
+	}
+}
+
 // WithRegistryAddr overrides the registry-service gRPC address.
 func WithRegistryAddr(addr string) Option {
 	return func(o *options) {
@@ -151,6 +161,7 @@ func AutoRegister(serviceName string, opts ...Option) server.GatewayRegistrar {
 		registryAddr: defaultRegistryAddr(),
 		grpcHost:     defaultGRPCHost(serviceName),
 		restPrefix:   defaultRESTPrefix(serviceName),
+		restHost:     defaultRESTHost(serviceName),
 	}
 	for _, opt := range opts {
 		opt(&o)
@@ -175,7 +186,7 @@ func (r *registrar) Register(ctx context.Context) error {
 		r.applicationKey = app.GetKey()
 	}
 
-	svc, err := client.RegisterService(ctx, r.serviceName, r.opts.grpcHost, r.opts.restPrefix, r.applicationID, r.applicationKey)
+	svc, err := client.RegisterService(ctx, r.serviceName, r.opts.grpcHost, r.opts.restPrefix, r.opts.restHost, r.applicationID, r.applicationKey)
 	if err != nil {
 		_ = client.Close()
 		return fmt.Errorf("register service %s: %w", r.serviceName, err)
@@ -189,10 +200,21 @@ func (r *registrar) Register(ctx context.Context) error {
 		}
 	}
 
+	menuIDs := make(map[string]string)
 	for _, m := range r.opts.menus {
-		if _, err := client.RegisterMenu(ctx, toPBMenu(m), r.applicationID, r.applicationKey); err != nil {
+		pb := toPBMenu(m)
+		if pb.GetParentId() == "" && m.ParentLabelKey != "" {
+			if parentID, ok := menuIDs[m.ParentLabelKey]; ok {
+				pb.ParentId = parentID
+			}
+		}
+		created, err := client.RegisterMenu(ctx, pb, r.applicationID, r.applicationKey)
+		if err != nil {
 			_ = client.Close()
 			return fmt.Errorf("register menu %s: %w", m.LabelKey, err)
+		}
+		if m.LabelKey != "" {
+			menuIDs[m.LabelKey] = created.GetId()
 		}
 	}
 	return nil
@@ -280,4 +302,12 @@ func defaultRESTPrefix(serviceName string) string {
 	}
 	base := strings.TrimSuffix(serviceName, "-service")
 	return "/api/" + base + "/v1"
+}
+
+func defaultRESTHost(serviceName string) string {
+	key := strings.ToUpper(strings.ReplaceAll(serviceName, "-", "_")) + "_REST_HOST"
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return ""
 }
