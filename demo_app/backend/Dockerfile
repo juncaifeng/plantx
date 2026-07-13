@@ -1,5 +1,6 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
+ENV GOPROXY=https://mirrors.aliyun.com/goproxy,https://proxy.golang.org,direct
 COPY . .
 RUN cd demo_app/backend && GOWORK=off go mod download
 RUN cd demo_app/backend && GOWORK=off go build -o /bin/demo-service ./cmd

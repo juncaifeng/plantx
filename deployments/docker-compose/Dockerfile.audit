@@ -1,6 +1,6 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
-ENV GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+ENV GOPROXY=https://mirrors.aliyun.com/goproxy,https://proxy.golang.org,direct
 COPY kit/kit-go/go.mod kit/kit-go/go.sum ./kit/kit-go/
 COPY kit/kit-go/gateway/go.mod kit/kit-go/gateway/go.sum ./kit/kit-go/gateway/
 COPY platform/registry-service/go.mod platform/registry-service/go.sum ./platform/registry-service/

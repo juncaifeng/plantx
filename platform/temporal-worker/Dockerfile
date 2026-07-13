@@ -1,5 +1,6 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
+ENV GOPROXY=https://mirrors.aliyun.com/goproxy,https://proxy.golang.org,direct
 
 # Copy module definitions for dependencies first (leveraging Docker cache)
 COPY kit/kit-go/go.mod kit/kit-go/go.sum ./kit/kit-go/
