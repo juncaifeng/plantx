@@ -2,10 +2,15 @@ package domain
 
 // User represents a platform user.
 type User struct {
-	ID       string
-	Username string
-	TenantID string
-	RoleIDs  []string
+	ID          string
+	Username    string
+	TenantID    string
+	RoleIDs     []string
+	Email       string
+	DisplayName string
+	Status      string
+	ExternalID  string
+	Provider    string
 }
 
 // Role represents a user role.

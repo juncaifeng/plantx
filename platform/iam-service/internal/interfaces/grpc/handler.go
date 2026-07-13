@@ -2,9 +2,12 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/plantx/kit/kit-go/auth"
+	kitctx "github.com/plantx/kit/kit-go/context"
 	"github.com/plantx/platform/iam-service/api"
 	"github.com/plantx/platform/iam-service/internal/app"
 	"github.com/plantx/platform/iam-service/internal/domain"
@@ -39,11 +42,69 @@ func (h *Handler) ListUsers(ctx context.Context, req *api.ListUsersRequest) (*ap
 
 // CreateUser handles creating a user.
 func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest) (*api.User, error) {
-	u, err := h.app.CreateUser(ctx, req.GetUsername(), req.GetTenantId(), req.GetRoleIds())
+	u, err := h.app.CreateUser(ctx, req.GetUsername(), req.GetTenantId(), req.GetRoleIds(), req.GetEmail(), req.GetDisplayName(), req.GetExternalId(), req.GetProvider())
 	if err != nil {
 		return nil, err
 	}
 	return toProtoUser(u), nil
+}
+
+// GetUser handles fetching a single user.
+func (h *Handler) GetUser(ctx context.Context, req *api.GetUserRequest) (*api.User, error) {
+	u, err := h.app.GetUser(ctx, req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, status.Errorf(codes.NotFound, "user %q not found", req.GetId())
+	}
+	return toProtoUser(u), nil
+}
+
+// UpdateUser handles updating a user.
+func (h *Handler) UpdateUser(ctx context.Context, req *api.UpdateUserRequest) (*api.User, error) {
+	u, err := h.app.UpdateUser(ctx, req.GetId(), req.GetUsername(), req.GetTenantId(), req.GetRoleIds(), req.GetEmail(), req.GetDisplayName(), req.GetStatus())
+	if err != nil {
+		return nil, err
+	}
+	return toProtoUser(u), nil
+}
+
+// DeleteUser handles deleting a user.
+func (h *Handler) DeleteUser(ctx context.Context, req *api.DeleteUserRequest) (*emptypb.Empty, error) {
+	if err := h.app.DeleteUser(ctx, req.GetId()); err != nil {
+		return nil, err
+	}
+	return &emptypb.Empty{}, nil
+}
+
+// SyncUserFromJWT creates or updates the current caller from their JWT claims.
+func (h *Handler) SyncUserFromJWT(ctx context.Context, req *api.SyncUserFromJWTRequest) (*api.User, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, status.Errorf(codes.Unauthenticated, "failed to read caller from context: %v", err)
+	}
+
+	provider := req.GetProvider()
+	if provider == "" {
+		provider = "maxkey"
+	}
+
+	externalID := u.ID
+	if externalID == "" {
+		externalID = u.Username
+	}
+
+	username := u.Username
+	if username == "" {
+		username = u.ID
+	}
+
+	du, err := h.app.UpsertUserFromJWT(ctx, username, u.TenantID, u.Roles, u.Email, u.DisplayName, externalID, provider)
+	if err != nil {
+		return nil, err
+	}
+	return toProtoUser(du), nil
 }
 
 // ListRoles handles listing roles.
@@ -328,12 +389,25 @@ func contains(list []string, v string) bool {
 	return false
 }
 
+func userFromContext(ctx context.Context) (*auth.UserInfo, error) {
+	u := kitctx.GetUser(ctx)
+	if u == nil {
+		return nil, errors.New("no authenticated user in context")
+	}
+	return u, nil
+}
+
 func toProtoUser(u *domain.User) *api.User {
 	return &api.User{
-		Id:       u.ID,
-		Username: u.Username,
-		TenantId: u.TenantID,
-		RoleIds:  u.RoleIDs,
+		Id:          u.ID,
+		Username:    u.Username,
+		TenantId:    u.TenantID,
+		RoleIds:     u.RoleIDs,
+		Email:       u.Email,
+		DisplayName: u.DisplayName,
+		Status:      u.Status,
+		ExternalId:  u.ExternalID,
+		Provider:    u.Provider,
 	}
 }
 

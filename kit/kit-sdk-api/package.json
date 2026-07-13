@@ -35,6 +35,10 @@
     "./registry": {
       "import": "./dist/registry.js",
       "types": "./dist/registry.d.ts"
+    },
+    "./auth": {
+      "import": "./dist/auth.js",
+      "types": "./dist/auth.d.ts"
     }
   },
   "scripts": {

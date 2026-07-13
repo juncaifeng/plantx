@@ -3,8 +3,13 @@ import type { KitApiClient } from './index.js';
 export interface User {
   id: string;
   username: string;
-  tenant_id: string;
-  role_ids?: string[];
+  tenantId: string;
+  roleIds?: string[];
+  email?: string;
+  displayName?: string;
+  status?: string;
+  externalId?: string;
+  provider?: string;
 }
 
 export interface Role {
@@ -30,8 +35,34 @@ export interface ListUsersResponse {
 
 export interface CreateUserRequest {
   username: string;
-  tenant_id: string;
-  role_ids?: string[];
+  tenantId: string;
+  roleIds?: string[];
+  email?: string;
+  displayName?: string;
+  externalId?: string;
+  provider?: string;
+}
+
+export interface GetUserRequest {
+  id: string;
+}
+
+export interface UpdateUserRequest {
+  id: string;
+  username?: string;
+  tenantId?: string;
+  roleIds?: string[];
+  email?: string;
+  displayName?: string;
+  status?: string;
+}
+
+export interface DeleteUserRequest {
+  id: string;
+}
+
+export interface SyncUserFromJWTRequest {
+  provider?: string;
 }
 
 export interface ListRolesRequest {}
@@ -190,6 +221,22 @@ export class IAMServiceClient {
 
   createUser(req: CreateUserRequest): Promise<User> {
     return this.client.post<User>('iam/v1/users', req);
+  }
+
+  getUser(req: GetUserRequest): Promise<User> {
+    return this.client.get<User>(`iam/v1/users/${encodeURIComponent(req.id)}`);
+  }
+
+  updateUser(req: UpdateUserRequest): Promise<User> {
+    return this.client.put<User>(`iam/v1/users/${encodeURIComponent(req.id)}`, req);
+  }
+
+  deleteUser(req: DeleteUserRequest): Promise<void> {
+    return this.client.delete<void>(`iam/v1/users/${encodeURIComponent(req.id)}`);
+  }
+
+  syncUserFromJWT(req?: SyncUserFromJWTRequest): Promise<User> {
+    return this.client.post<User>('iam/v1/users/sync', req ?? {});
   }
 
   listRoles(): Promise<ListRolesResponse> {

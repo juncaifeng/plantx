@@ -16,6 +16,7 @@ import {
   message,
 } from 'antd';
 import { useKitContext } from '@plantx/kit-sdk-kit';
+import { AuthServiceClient } from '@plantx/kit-sdk-api/auth';
 import {
   IAMServiceClient,
   type Permission,
@@ -26,6 +27,10 @@ import {
 export function IAMAdminPage() {
   const { apiClient } = useKitContext();
   const iamClient = useMemo(() => (apiClient ? new IAMServiceClient(apiClient) : null), [apiClient]);
+  const authClient = useMemo(
+    () => (apiClient ? new AuthServiceClient(apiClient) : null),
+    [apiClient],
+  );
 
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -35,8 +40,9 @@ export function IAMAdminPage() {
   const [loadingRoles, setLoadingRoles] = useState(false);
   const [loadingPermissions, setLoadingPermissions] = useState(false);
 
-  const [creatingUser, setCreatingUser] = useState(false);
   const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
   const [userForm] = Form.useForm();
 
   const [permissionModalOpen, setPermissionModalOpen] = useState(false);
@@ -93,26 +99,93 @@ export function IAMAdminPage() {
     }
   };
 
-  const createUser = async (values: { username: string; tenant_id: string; role_ids: string[] }) => {
+  const saveUser = async (values: {
+    username: string;
+    tenantId: string;
+    roleIds: string[];
+    password?: string;
+    email?: string;
+    displayName?: string;
+    status?: string;
+  }) => {
     if (!iamClient) return;
-    setCreatingUser(true);
+    setSavingUser(true);
     try {
-      const created = await iamClient.createUser({
-        username: values.username.trim(),
-        tenant_id: values.tenant_id.trim(),
-        role_ids: values.role_ids ?? [],
-      });
-      setUsers((prev: User[]) => [created, ...prev]);
+      if (editingUser) {
+        const payload = {
+          username: values.username.trim(),
+          tenantId: values.tenantId.trim(),
+          roleIds: values.roleIds ?? [],
+          email: values.email?.trim(),
+          displayName: values.displayName?.trim(),
+        };
+        const updated = await iamClient.updateUser({
+          id: editingUser.id,
+          ...payload,
+          status: values.status,
+        });
+        setUsers((prev: User[]) => prev.map((u) => (u.id === updated.id ? updated : u)));
+        message.success('User updated');
+      } else {
+        if (!authClient) return;
+        const created = await authClient.register({
+          username: values.username.trim(),
+          password: values.password!,
+          tenant_id: values.tenantId.trim(),
+          email: values.email?.trim(),
+          display_name: values.displayName?.trim(),
+        });
+        setUsers((prev: User[]) => [created.user as User, ...prev]);
+        message.success('User created');
+      }
       userForm.resetFields();
+      setEditingUser(null);
       setIsCreateUserModalOpen(false);
-      message.success('User created');
     } catch (e) {
-      message.error('Failed to create user');
+      message.error(editingUser ? 'Failed to update user' : 'Failed to create user');
       // eslint-disable-next-line no-console
-      console.error('failed to create user', e);
+      console.error('failed to save user', e);
     } finally {
-      setCreatingUser(false);
+      setSavingUser(false);
     }
+  };
+
+  const deleteUser = async (id: string) => {
+    if (!iamClient) return;
+    try {
+      await iamClient.deleteUser({ id });
+      setUsers((prev: User[]) => prev.filter((u) => u.id !== id));
+      message.success('User deleted');
+    } catch (e) {
+      message.error('Failed to delete user');
+      // eslint-disable-next-line no-console
+      console.error('failed to delete user', e);
+    }
+  };
+
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    userForm.resetFields();
+    setIsCreateUserModalOpen(true);
+  };
+
+  const openEditUserModal = (user: User) => {
+    setEditingUser(user);
+    userForm.setFieldsValue({
+      username: user.username,
+      tenantId: user.tenantId,
+      roleIds: user.roleIds ?? [],
+      email: user.email,
+      displayName: user.displayName,
+      status: user.status ?? 'ACTIVE',
+    });
+    setIsCreateUserModalOpen(true);
+  };
+
+  const closeUserModal = () => {
+    setIsCreateUserModalOpen(false);
+    setEditingUser(null);
+    userForm.resetFields();
   };
 
   const createPermission = async (values: {
@@ -233,19 +306,60 @@ export function IAMAdminPage() {
     listUsers();
     listRoles();
     listPermissions();
+    syncCurrentUser();
   }, [iamClient]);
+
+  const syncCurrentUser = async () => {
+    if (!iamClient) return;
+    try {
+      await iamClient.syncUserFromJWT();
+      // Refresh list so the synced user appears if this is their first visit.
+      await listUsers();
+    } catch (e) {
+      // Non-fatal: the user may not have a valid token yet.
+      // eslint-disable-next-line no-console
+      console.error('failed to sync user from JWT', e);
+    }
+  };
 
   const userColumns = [
     { title: 'Username', dataIndex: 'username', key: 'username' },
-    { title: 'Tenant', dataIndex: 'tenant_id', key: 'tenant_id' },
+    { title: 'Display Name', dataIndex: 'displayName', key: 'displayName' },
+    { title: 'Tenant', dataIndex: 'tenantId', key: 'tenantId' },
+    { title: 'Email', dataIndex: 'email', key: 'email' },
+    { title: 'Status', dataIndex: 'status', key: 'status' },
+    { title: 'Provider', dataIndex: 'provider', key: 'provider' },
+    { title: 'External ID', dataIndex: 'externalId', key: 'externalId' },
     {
       title: 'Roles',
       key: 'roles',
       render: (_: unknown, user: User) => (
         <Space size="small" wrap>
-          {(user.role_ids ?? []).map((id) => (
+          {(user.roleIds ?? []).map((id) => (
             <Tag key={id}>{roleName(id)}</Tag>
           ))}
+        </Space>
+      ),
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_: unknown, user: User) => (
+        <Space size="small">
+          <Button type="link" onClick={() => openEditUserModal(user)}>
+            Edit
+          </Button>
+          <Popconfirm
+            title="Delete user?"
+            description={`This will permanently delete ${user.username}.`}
+            onConfirm={() => deleteUser(user.id)}
+            okText="Delete"
+            cancelText="Cancel"
+          >
+            <Button type="link" danger>
+              Delete
+            </Button>
+          </Popconfirm>
         </Space>
       ),
     },
@@ -322,7 +436,7 @@ export function IAMAdminPage() {
 
   const userTab = (
     <Space direction="vertical" style={{ width: '100%' }} size="large">
-      <Button type="primary" onClick={() => setIsCreateUserModalOpen(true)}>
+      <Button type="primary" onClick={openCreateUserModal}>
         Create User
       </Button>
       <Table loading={loadingUsers} rowKey="id" dataSource={users} columns={userColumns} />
@@ -363,13 +477,13 @@ export function IAMAdminPage() {
       />
 
       <Modal
-        title="Create User"
+        title={editingUser ? 'Edit User' : 'Create User'}
         open={isCreateUserModalOpen}
-        onCancel={() => setIsCreateUserModalOpen(false)}
+        onCancel={closeUserModal}
         footer={null}
         destroyOnClose
       >
-        <Form form={userForm} layout="vertical" onFinish={createUser}>
+        <Form form={userForm} layout="vertical" onFinish={saveUser}>
           <Form.Item
             label="Username"
             name="username"
@@ -377,27 +491,54 @@ export function IAMAdminPage() {
           >
             <Input placeholder="bob" />
           </Form.Item>
+          <Form.Item label="Display Name" name="displayName">
+            <Input placeholder="Bob Smith" />
+          </Form.Item>
+          {!editingUser && (
+            <Form.Item
+              label="Password"
+              name="password"
+              rules={[{ required: true, message: 'Please enter password' }]}
+            >
+              <Input.Password placeholder="••••••••" />
+            </Form.Item>
+          )}
           <Form.Item
             label="Tenant ID"
-            name="tenant_id"
+            name="tenantId"
             rules={[{ required: true, message: 'Please enter tenant ID' }]}
           >
             <Input placeholder="t_001" />
           </Form.Item>
-          <Form.Item label="Roles" name="role_ids">
-            <Select
-              mode="multiple"
-              placeholder="Select roles"
-              options={roles.map((r: Role) => ({ label: r.name, value: r.id }))}
-              allowClear
-            />
+          <Form.Item label="Email" name="email">
+            <Input placeholder="bob@example.com" />
           </Form.Item>
+          {editingUser && (
+            <Form.Item label="Status" name="status" rules={[{ required: true }]}>
+              <Select
+                options={[
+                  { label: 'ACTIVE', value: 'ACTIVE' },
+                  { label: 'DISABLED', value: 'DISABLED' },
+                ]}
+              />
+            </Form.Item>
+          )}
+          {editingUser && (
+            <Form.Item label="Roles" name="roleIds">
+              <Select
+                mode="multiple"
+                placeholder="Select roles"
+                options={roles.map((r: Role) => ({ label: r.name, value: r.id }))}
+                allowClear
+              />
+            </Form.Item>
+          )}
           <Form.Item>
             <Space>
-              <Button type="primary" htmlType="submit" loading={creatingUser}>
-                Create
+              <Button type="primary" htmlType="submit" loading={savingUser}>
+                {editingUser ? 'Update' : 'Create'}
               </Button>
-              <Button onClick={() => setIsCreateUserModalOpen(false)}>Cancel</Button>
+              <Button onClick={closeUserModal}>Cancel</Button>
             </Space>
           </Form.Item>
         </Form>

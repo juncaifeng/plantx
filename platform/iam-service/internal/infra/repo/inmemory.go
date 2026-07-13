@@ -44,15 +44,19 @@ func NewInMemoryRepo() *InMemoryRepo {
 }
 
 // CreateUser stores a new user.
-func (r *InMemoryRepo) CreateUser(_ context.Context, username, tenantID string, roleIDs []string) (*domain.User, error) {
+func (r *InMemoryRepo) CreateUser(_ context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	user := &domain.User{
-		ID:       uuid.NewString(),
-		Username: username,
-		TenantID: tenantID,
-		RoleIDs:  roleIDs,
+		ID:          uuid.NewString(),
+		Username:    username,
+		TenantID:    tenantID,
+		RoleIDs:     roleIDs,
+		Email:       email,
+		DisplayName: displayName,
+		ExternalID:  externalID,
+		Provider:    provider,
 	}
 	r.users[user.ID] = user
 	return user, nil
@@ -68,6 +72,71 @@ func (r *InMemoryRepo) ListUsers(_ context.Context) ([]*domain.User, error) {
 		out = append(out, u)
 	}
 	return out, nil
+}
+
+// GetUser returns a user by ID.
+func (r *InMemoryRepo) GetUser(_ context.Context, id string) (*domain.User, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.users[id], nil
+}
+
+// UpdateUser updates an existing user.
+func (r *InMemoryRepo) UpdateUser(_ context.Context, id, username, tenantID string, roleIDs []string, email, displayName, status string) (*domain.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	user, ok := r.users[id]
+	if !ok {
+		return nil, fmt.Errorf("user %q not found", id)
+	}
+	user.Username = username
+	user.TenantID = tenantID
+	user.RoleIDs = roleIDs
+	user.Email = email
+	user.DisplayName = displayName
+	user.Status = status
+	return user, nil
+}
+
+// DeleteUser removes a user by ID.
+func (r *InMemoryRepo) DeleteUser(_ context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.users, id)
+	return nil
+}
+
+// UpsertUserFromJWT creates or updates a user based on JWT claims.
+func (r *InMemoryRepo) UpsertUserFromJWT(_ context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, u := range r.users {
+		if u.Username == username {
+			u.TenantID = tenantID
+			u.RoleIDs = roleIDs
+			u.Email = email
+			u.DisplayName = displayName
+			u.ExternalID = externalID
+			u.Provider = provider
+			u.Status = "ACTIVE"
+			return u, nil
+		}
+	}
+	user := &domain.User{
+		ID:          uuid.NewString(),
+		Username:    username,
+		TenantID:    tenantID,
+		RoleIDs:     roleIDs,
+		Email:       email,
+		DisplayName: displayName,
+		ExternalID:  externalID,
+		Provider:    provider,
+		Status:      "ACTIVE",
+	}
+	r.users[user.ID] = user
+	return user, nil
 }
 
 // ListRoles returns all roles.

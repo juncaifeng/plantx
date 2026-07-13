@@ -20,6 +20,7 @@ import (
 	"github.com/plantx/platform/iam-service/api"
 	"github.com/plantx/platform/iam-service/internal/app"
 	"github.com/plantx/platform/iam-service/internal/domain"
+	"github.com/plantx/platform/iam-service/internal/infra/migrate"
 	"github.com/plantx/platform/iam-service/internal/infra/repo"
 	grpcsrv "github.com/plantx/platform/iam-service/internal/interfaces/grpc"
 	"google.golang.org/grpc/reflection"
@@ -69,7 +70,17 @@ func main() {
 		if err != nil {
 			logger.Error("failed to connect to postgres; falling back to in-memory", kitlog.F("error", err))
 		} else {
-			repository = repo.NewPostgresRepo(sqldb)
+			migrationDir := cfg.GetString("migrations_dir")
+			if migrationDir == "" {
+				migrationDir = "./migrations"
+			}
+			if err := migrate.Up(context.Background(), sqldb, migrationDir); err != nil {
+				logger.Error("failed to apply migrations; falling back to in-memory", kitlog.F("error", err))
+				sqldb.Close()
+				sqldb = nil
+			} else {
+				repository = repo.NewPostgresRepo(sqldb)
+			}
 		}
 	}
 	if repository == nil {
@@ -102,6 +113,10 @@ func main() {
 			"/plantx.iam.v1.IAMService/CreatePermission",
 			"/plantx.iam.v1.IAMService/ListPermissions",
 		},
+		AuthzExcludedMethods: []string{
+			// Any authenticated user may sync their own profile from the JWT.
+			"/plantx.iam.v1.IAMService/SyncUserFromJWT",
+		},
 		GatewayRegistrar: gateway.AutoRegister("iam-service",
 			gateway.WithApplication(gateway.Application{
 				Key:      "platform",
@@ -109,6 +124,13 @@ func main() {
 				LabelKey: "nav.admin",
 			}),
 			gateway.WithMicroApp(gateway.MicroApp{Name: "iam-admin-ui", Route: "/admin/iam", BundleURL: "/apps/iam-admin-ui/iam-admin-ui.js", MenuLabelKey: "nav.iam", RequirePermission: "iam:read"}),
+			gateway.WithMenu(gateway.Menu{
+				LabelKey:          "nav.iam",
+				Route:             "/admin/iam",
+				MicroAppName:      "iam-admin-ui",
+				RequirePermission: "iam:read",
+				SortOrder:         30,
+			}),
 		),
 		Tracing: server.TracingOptions{
 			Enabled:     cfg.GetBool("tracing_enabled"),

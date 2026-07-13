@@ -35,7 +35,7 @@ npx buf generate --template buf.go.gen.yaml
 # module roots are proto/, platform/, and services/. Move them to the correct
 # service directories before cleaning up the stray root directories.
 echo "==> Moving generated Go files to service directories"
-for svc in audit-service gateway-service iam-service registry-service tenant-service; do
+for svc in audit-service auth-service gateway-service iam-service registry-service tenant-service; do
   if [ -d "$svc/api" ]; then
     mkdir -p "platform/$svc/api"
     mv "$svc/api"/*.pb.go "$svc/api"/*.pb.gw.go "platform/$svc/api/" 2>/dev/null || true
@@ -72,6 +72,7 @@ mkdir -p openapi
 rm -f openapi/*.yaml
 
 mv openapi/audit-service/api/audit.openapi.yaml openapi/audit.yaml 2>/dev/null || true
+mv openapi/auth-service/api/auth.openapi.yaml openapi/auth.yaml 2>/dev/null || true
 mv openapi/gateway-service/api/gateway.openapi.yaml openapi/gateway.yaml 2>/dev/null || true
 mv openapi/iam-service/api/iam.openapi.yaml openapi/iam.yaml 2>/dev/null || true
 mv openapi/registry-service/api/registry.openapi.yaml openapi/registry.yaml 2>/dev/null || true
@@ -85,7 +86,7 @@ find openapi -mindepth 2 -type f -delete
 find openapi -mindepth 1 -type d -empty -delete
 
 # Clean stray source-relative output at repo root (buf may create top-level dirs)
-for d in audit-service gateway-service iam-service registry-service tenant-service order test-service google plantx; do
+for d in audit-service auth-service gateway-service iam-service registry-service tenant-service order test-service google plantx; do
   rm -rf "$d"
 done
 

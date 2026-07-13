@@ -670,15 +670,6 @@ components:
                     type: string
                 requirePermission:
                     type: string
-                applicationId:
-                    type: string
-                applicationKey:
-                    type: string
-                upstream:
-                    type: string
-                status:
-                    type: integer
-                    format: enum
         MicroAppList:
             type: object
             properties:
@@ -712,10 +703,6 @@ components:
                     type: string
                 microApp:
                     $ref: '#/components/schemas/MicroApp'
-                applicationId:
-                    type: string
-                applicationKey:
-                    type: string
         RegisterServiceRequest:
             type: object
             properties:
@@ -724,12 +711,6 @@ components:
                 grpcHost:
                     type: string
                 restPrefix:
-                    type: string
-                applicationId:
-                    type: string
-                applicationKey:
-                    type: string
-                restHost:
                     type: string
         ReorderMenusRequest:
             type: object
@@ -781,19 +762,8 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Route'
-                microApps:
-                    type: array
-                    items:
-                        $ref: '#/components/schemas/MicroApp'
-                applicationId:
-                    type: string
-                applicationKey:
-                    type: string
-                status:
-                    type: integer
-                    format: enum
-                restHost:
-                    type: string
+                microApp:
+                    $ref: '#/components/schemas/MicroApp'
         ServiceList:
             type: object
             properties:

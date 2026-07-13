@@ -520,6 +520,103 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/iam/v1/users/sync:
+        post:
+            tags:
+                - IAMService
+            operationId: IAMService_SyncUserFromJWT
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SyncUserFromJWTRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/User'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/iam/v1/users/{id}:
+        get:
+            tags:
+                - IAMService
+            operationId: IAMService_GetUser
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/User'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - IAMService
+            operationId: IAMService_UpdateUser
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateUserRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/User'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - IAMService
+            operationId: IAMService_DeleteUser
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
 components:
     schemas:
         Attribute:
@@ -623,6 +720,14 @@ components:
                     type: array
                     items:
                         type: string
+                email:
+                    type: string
+                displayName:
+                    type: string
+                externalId:
+                    type: string
+                provider:
+                    type: string
         EvaluatePolicyRequest:
             type: object
             properties:
@@ -757,6 +862,12 @@ components:
                         $ref: '#/components/schemas/GoogleProtobufAny'
                     description: A list of messages that carry the error details.  There is a common set of message types for APIs to use.
             description: 'The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors).'
+        SyncUserFromJWTRequest:
+            type: object
+            properties:
+                provider:
+                    type: string
+                    description: "Optional override for the identity provider. If empty the server uses\r\n the issuer claim from the currently authenticated JWT."
         UpdateAttributeRequest:
             type: object
             properties:
@@ -818,6 +929,25 @@ components:
                         type: string
                 description:
                     type: string
+        UpdateUserRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                username:
+                    type: string
+                tenantId:
+                    type: string
+                roleIds:
+                    type: array
+                    items:
+                        type: string
+                email:
+                    type: string
+                displayName:
+                    type: string
+                status:
+                    type: string
         User:
             type: object
             properties:
@@ -831,5 +961,15 @@ components:
                     type: array
                     items:
                         type: string
+                email:
+                    type: string
+                displayName:
+                    type: string
+                status:
+                    type: string
+                externalId:
+                    type: string
+                provider:
+                    type: string
 tags:
     - name: IAMService

@@ -76,6 +76,7 @@ type Options struct {
 	Readiness           func(ctx context.Context) error
 	GatewayRegistrar    GatewayRegistrar
 	AuthExcludedMethods []string
+	AuthzExcludedMethods []string
 }
 
 // Server hosts gRPC and HTTP endpoints along with gateway registration.
@@ -104,7 +105,7 @@ func New(opts Options) *Server {
 			metricsInterceptor(),
 			authInterceptor(opts.Authenticator, opts.AuthExcludedMethods, opts.Logger),
 			tenantInterceptor(opts.TenantResolver),
-			authzInterceptor(opts.Authorizer, opts.AuthExcludedMethods, opts.Logger),
+			authzInterceptor(opts.Authorizer, append(opts.AuthzExcludedMethods, opts.AuthExcludedMethods...), opts.Logger),
 		),
 	}
 	s := &Server{opts: opts, grpc: grpc.NewServer(grpcOpts...)}

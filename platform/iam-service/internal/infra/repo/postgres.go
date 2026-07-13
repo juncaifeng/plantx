@@ -23,11 +23,15 @@ func NewPostgresRepo(d db.DB) *PostgresRepo {
 }
 
 // CreateUser persists a new user.
-func (r *PostgresRepo) CreateUser(ctx context.Context, username, tenantID string, roleIDs []string) (*domain.User, error) {
+func (r *PostgresRepo) CreateUser(ctx context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
 	row, err := r.queries.CreateUser(ctx, sqlc.CreateUserParams{
-		Username: username,
-		TenantID: tenantID,
-		RoleIds:  roleIDs,
+		Username:    username,
+		TenantID:    tenantID,
+		RoleIds:     roleIDs,
+		Email:       email,
+		DisplayName: displayName,
+		ExternalID:  externalID,
+		Provider:    provider,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create user: %w", err)
@@ -46,6 +50,75 @@ func (r *PostgresRepo) ListUsers(ctx context.Context) ([]*domain.User, error) {
 		out = append(out, toDomainUser(row))
 	}
 	return out, nil
+}
+
+// GetUser returns a user by ID.
+func (r *PostgresRepo) GetUser(ctx context.Context, id string) (*domain.User, error) {
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, fmt.Errorf("invalid user id: %w", err)
+	}
+	row, err := r.queries.GetUser(ctx, uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	return toDomainUser(row), nil
+}
+
+// UpdateUser updates an existing user.
+func (r *PostgresRepo) UpdateUser(ctx context.Context, id, username, tenantID string, roleIDs []string, email, displayName, status string) (*domain.User, error) {
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, fmt.Errorf("invalid user id: %w", err)
+	}
+	row, err := r.queries.UpdateUser(ctx, sqlc.UpdateUserParams{
+		ID:          uid,
+		Username:    username,
+		TenantID:    tenantID,
+		RoleIds:     roleIDs,
+		Email:       email,
+		DisplayName: displayName,
+		Status:      status,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("user %q not found", id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("update user: %w", err)
+	}
+	return toDomainUser(row), nil
+}
+
+// DeleteUser removes a user by ID.
+func (r *PostgresRepo) DeleteUser(ctx context.Context, id string) error {
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		return fmt.Errorf("invalid user id: %w", err)
+	}
+	if err := r.queries.DeleteUser(ctx, uid); err != nil {
+		return fmt.Errorf("delete user: %w", err)
+	}
+	return nil
+}
+
+// UpsertUserFromJWT creates or updates a user based on JWT claims.
+func (r *PostgresRepo) UpsertUserFromJWT(ctx context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
+	row, err := r.queries.UpsertUserFromJWT(ctx, sqlc.UpsertUserFromJWTParams{
+		Username:    username,
+		TenantID:    tenantID,
+		RoleIds:     roleIDs,
+		Email:       email,
+		DisplayName: displayName,
+		ExternalID:  externalID,
+		Provider:    provider,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("upsert user from jwt: %w", err)
+	}
+	return toDomainUser(row), nil
 }
 
 // ListPermissions returns all permissions.
@@ -422,10 +495,15 @@ func (r *PostgresRepo) policyWithRelations(ctx context.Context, policyID uuid.UU
 
 func toDomainUser(row sqlc.User) *domain.User {
 	return &domain.User{
-		ID:       row.ID.String(),
-		Username: row.Username,
-		TenantID: row.TenantID,
-		RoleIDs:  row.RoleIds,
+		ID:          row.ID.String(),
+		Username:    row.Username,
+		TenantID:    row.TenantID,
+		RoleIDs:     row.RoleIds,
+		Email:       row.Email,
+		DisplayName: row.DisplayName,
+		Status:      row.Status,
+		ExternalID:  row.ExternalID,
+		Provider:    row.Provider,
 	}
 }
 

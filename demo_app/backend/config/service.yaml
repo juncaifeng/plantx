@@ -4,7 +4,7 @@ service:
   grpc_host: ${DEMO_SERVICE_GRPC_HOST:-demo-service:8080}
   # rest_host is the HTTP upstream used by the platform nginx gateway.
   # Leave empty to use the default <service-name>:8081.
-  rest_host: ${DEMO_SERVICE_REST_HOST:-}
+  rest_host: ${DEMO_SERVICE_REST_HOST:-demo-service:8081}
   rest_prefix: /api/demo/v1
   registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
   iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}

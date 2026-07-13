@@ -1,11 +1,47 @@
 -- name: CreateUser :one
-INSERT INTO users (username, tenant_id, role_ids)
-VALUES ($1, $2, $3)
+INSERT INTO users (username, tenant_id, role_ids, email, display_name, external_id, provider)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
+
+-- name: GetUser :one
+SELECT * FROM users WHERE id = $1;
+
+-- name: GetUserByExternalID :one
+SELECT * FROM users WHERE external_id = $1 AND provider = $2;
 
 -- name: ListUsers :many
 SELECT * FROM users
 ORDER BY created_at;
+
+-- name: UpdateUser :one
+UPDATE users
+SET username = $2,
+    tenant_id = $3,
+    role_ids = $4,
+    email = $5,
+    display_name = $6,
+    status = $7,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1;
+
+-- name: UpsertUserFromJWT :one
+INSERT INTO users (username, tenant_id, role_ids, email, display_name, external_id, provider, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE')
+ON CONFLICT (username)
+DO UPDATE SET
+    tenant_id = EXCLUDED.tenant_id,
+    role_ids = EXCLUDED.role_ids,
+    email = EXCLUDED.email,
+    display_name = EXCLUDED.display_name,
+    external_id = EXCLUDED.external_id,
+    provider = EXCLUDED.provider,
+    status = 'ACTIVE',
+    updated_at = now()
+RETURNING *;
 
 -- name: CreatePermission :one
 INSERT INTO permissions (name, resource, operation, description)

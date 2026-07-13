@@ -17,13 +17,42 @@ func NewIAMService(repo domain.Repository) *IAMService {
 }
 
 // CreateUser creates a new user.
-func (s *IAMService) CreateUser(ctx context.Context, username, tenantID string, roleIDs []string) (*domain.User, error) {
-	return s.repo.CreateUser(ctx, username, tenantID, roleIDs)
+func (s *IAMService) CreateUser(ctx context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
+	if roleIDs == nil {
+		roleIDs = []string{}
+	}
+	return s.repo.CreateUser(ctx, username, tenantID, roleIDs, email, displayName, externalID, provider)
 }
 
 // ListUsers lists all users.
 func (s *IAMService) ListUsers(ctx context.Context) ([]*domain.User, error) {
 	return s.repo.ListUsers(ctx)
+}
+
+// GetUser returns a user by ID.
+func (s *IAMService) GetUser(ctx context.Context, id string) (*domain.User, error) {
+	return s.repo.GetUser(ctx, id)
+}
+
+// UpdateUser updates an existing user.
+func (s *IAMService) UpdateUser(ctx context.Context, id, username, tenantID string, roleIDs []string, email, displayName, status string) (*domain.User, error) {
+	if roleIDs == nil {
+		roleIDs = []string{}
+	}
+	return s.repo.UpdateUser(ctx, id, username, tenantID, roleIDs, email, displayName, status)
+}
+
+// DeleteUser deletes a user by ID.
+func (s *IAMService) DeleteUser(ctx context.Context, id string) error {
+	return s.repo.DeleteUser(ctx, id)
+}
+
+// UpsertUserFromJWT creates or updates a user based on JWT claims.
+func (s *IAMService) UpsertUserFromJWT(ctx context.Context, username, tenantID string, roleIDs []string, email, displayName, externalID, provider string) (*domain.User, error) {
+	if roleIDs == nil {
+		roleIDs = []string{}
+	}
+	return s.repo.UpsertUserFromJWT(ctx, username, tenantID, roleIDs, email, displayName, externalID, provider)
 }
 
 // ListRoles lists all roles.
