@@ -363,8 +363,120 @@ services:
     - registry-service
     networks:
     - plantx
+
+  # ────────────────────────────────────────────────────────────────────
+  # MaxKey 单点登录认证平台（profile: maxkey）
+  # 默认不启动，保持 mock-auth 调试链路不变。
+  # 调试 MaxKey 对接：
+  #   1) 首次启动前下载建库 SQL：  bash scripts/fetch-maxkey-sql.sh
+  #   2) 拉起 MaxKey 栈：           docker compose --profile maxkey up -d
+  #   3) 管理后台 http://localhost:8088/maxkey-mgt/ （默认 admin/maxkey）
+  # plantx 服务接入时，MAXKEY_ISSUER / MAXKEY_JWKS_URL 指向：
+  #   http://maxkey-nginx/sign  与  http://maxkey-nginx/sign/oauth/v20/jwks
+  # ────────────────────────────────────────────────────────────────────
+  maxkey-mysql:
+    image: mysql:8.4.2
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mysql
+    hostname: maxkey-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: maxkey
+      MYSQL_DATABASE: maxkey
+    volumes:
+    - maxkey_mysql_data:/var/lib/mysql
+    - ./maxkey/mysql/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+    - "3306:3306"
+    networks:
+    - plantx
+
+  maxkey:
+    image: maxkeytop/maxkey:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey
+    hostname: maxkey
+    environment:
+      DATABASE_HOST: maxkey-mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: maxkey
+      DATABASE_USER: root
+      DATABASE_PWD: maxkey
+    ports:
+    - "9527:9527"
+    depends_on:
+    - maxkey-mysql
+    networks:
+    - plantx
+
+  maxkey-mgt:
+    image: maxkeytop/maxkey-mgt:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mgt
+    hostname: maxkey-mgt
+    environment:
+      DATABASE_HOST: maxkey-mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: maxkey
+      DATABASE_USER: root
+      DATABASE_PWD: maxkey
+    ports:
+    - "9526:9526"
+    depends_on:
+    - maxkey-mysql
+    networks:
+    - plantx
+
+  maxkey-frontend:
+    image: maxkeytop/maxkey-frontend:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-frontend
+    hostname: maxkey-frontend
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+    - "8527:8527"
+    networks:
+    - plantx
+
+  maxkey-mgt-frontend:
+    image: maxkeytop/maxkey-mgt-frontend:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mgt-frontend
+    hostname: maxkey-mgt-frontend
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+    - "8526:8526"
+    networks:
+    - plantx
+
+  maxkey-nginx:
+    image: nginx:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-nginx
+    hostname: maxkey-nginx
+    volumes:
+    - ./maxkey/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+    - "8088:80"
+    depends_on:
+    - maxkey
+    - maxkey-mgt
+    - maxkey-frontend
+    - maxkey-mgt-frontend
+    networks:
+    - plantx
+
 volumes:
   postgres_data: null
   mock_auth_data: null
+  maxkey_mysql_data: null
 networks:
   plantx: null

@@ -219,6 +219,8 @@ The frontend only needs to build and deploy static assets to the configured `bun
 const orders = await apiClient.get<{ orders: any[] }>('/api/order/v1/orders');
 ```
 
+**Generated SDK basePath**: if you generate a TypeScript SDK from the service's OpenAPI spec, the generated methods usually already include `/v1/...`. Set `basePath` to `/api/order` only, not `/api/order/v1`, to avoid double-prefixing (`/api/order/v1/v1/...`).
+
 ### 3.10 ABAC (Attribute-Based Access Control)
 
 `iam-service` now supports ABAC policies in addition to RBAC. An ABAC policy contains:
@@ -485,6 +487,24 @@ Environment variable expansion supports `${VAR}` and `${VAR:-default}`. This let
 
 **Permissions**: the `permissions` section declares the RBAC permissions that this service exposes. On startup they are synced to `iam-service` so platform admins can compose roles in `registry-admin-ui`. Any `require_permission` referenced by menus or micro-apps must exist in the service's declared permissions or already in IAM.
 
+**Windows Docker Desktop network note**: Docker Desktop for Windows binds published ports to the host's `localhost` by default. If you register `rest_host` as the LAN IP of the host (e.g. `192.168.70.28:8080`), the nginx container may not be able to reach it. Either expose the port on `0.0.0.0` (`0.0.0.0:8080:8080`) or route through a host-side proxy that forwards from a container-reachable address.
+
+**Avoid duplicate registration**: do not run a manual registration script and `gateway.AutoRegister` at the same time for the same service. If duplicate or empty-name services appear in `registry-admin-ui`, delete them via the registry API and restart the service so it registers cleanly.
+
+**Verify registration**:
+
+```bash
+export TOKEN=$(curl -s -X POST http://localhost:8080/oauth/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=client_credentials&client_id=portal&client_secret=portal' | \
+  python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))")
+
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost/api/registry/v1/services | \
+  python3 -m json.tool
+```
+
+Check that the response contains the expected `restHost`, `restPrefix`, `microApps`, and `menus`.
+
 ### 4.5 Micro-App Routing Patterns
 
 The PlantX portal uses React Router with wildcard matching for micro-app routes, so both of the following patterns are supported.
@@ -492,6 +512,18 @@ The PlantX portal uses React Router with wildcard matching for micro-app routes,
 #### Pattern A: One micro-app handles a whole route prefix
 
 Register a single micro-app at `/novaai`. The portal will route `/novaai/*` to that micro-app, and its internal router handles sub-pages like `/novaai/embedding-models` and `/novaai/vector-stores`.
+
+**qiankun basename**: the micro-app receives its mount route in qiankun props (e.g. `props.route = '/novaai'`). Set the inner `BrowserRouter` `basename` to the same value so that sub-routes match and the micro-app does not unmount/remount when navigating between `/novaai/embedding-models` and `/novaai/vector-stores`:
+
+```tsx
+function App(props: { route?: string }) {
+  return (
+    <BrowserRouter basename={props.route || '/novaai'}>
+      <Routes>{/* ... */}</Routes>
+    </BrowserRouter>
+  );
+}
+```
 
 ```yaml
 micro_apps:
@@ -542,6 +574,13 @@ Routes are sorted by depth so more specific paths are matched first (`/novaai/em
 
 `registry-service` records the service's `rest_prefix` as a wildcard route (`{Path: svc.RestPrefix, Method: "*"}`). Individual REST paths are handled by each service's own grpc-gateway. The platform API gateway (nginx/apisix) uses registry data to route `/api/order/v1/...` to the backend.
 
+**Important**: nginx forwards the full path (`/api/order/v1/orders`) to the upstream. The service's grpc-gateway must register the same complete path. Do **not** strip `/api/order` inside the service and then register only `/v1/orders`; the gateway already sends the full path. If you are using a custom HTTP mux in front of grpc-gateway, route `/api/order/v1/*` to the grpc-gateway handler unchanged, for example:
+
+```go
+mux := http.NewServeMux()
+mux.Handle("/api/order/v1/", gatewayHandler) // gatewayHandler is the grpc-gateway mux
+```
+
 The gateway upstream is determined as follows:
 
 1. If the service registered a non-empty `rest_host`, use it as the upstream (e.g. `192.168.70.28:8080`).
@@ -587,7 +626,7 @@ apps, err := client.ListApplications(context.Background())
 
 ### 4.9 ABAC Authorization
 
-`kit-go` can evaluate ABAC policies hosted in `iam-service` as a fallback when OPA or RBAC denies a request. Enable it by setting the `IAM_URL` environment variable (or passing `IAMURL` to the OPA authorizer):
+`kit-go` can evaluate ABAC policies hosted in `iam-service` as a fallback when OPA or RBAC denies a request. Enable it by setting the `IAM_URL` environment variable (or passing `IAMURL` to the OPA authorizer). ABAC evaluation depends on JWT authentication first, so also configure `MAXKEY_JWKS_URL` (or equivalent JWT verification) before ABAC can be reached:
 
 ```go
 authorizer := authzopa.New(authzopa.Options{
@@ -649,6 +688,13 @@ OPA_DECISION_PATH=v1/data/plantx/authz/allow
 
 # Registry
 REGISTRY_SERVICE_GRPC_ADDR=localhost:8080
+
+# Windows / external service example
+# When a service runs outside the Docker network, set its REST host to an
+# address reachable by the nginx container. On Windows Docker Desktop,
+# expose the port on 0.0.0.0 so it is reachable from the container network.
+# AGENT_SERVICE_REST_HOST=host.docker.internal:8080
+# AGENT_SERVICE_GRPC_HOST=host.docker.internal:8080
 ```
 
 Authentication and authorization are optional at runtime unless the corresponding environment variables are configured.
@@ -666,6 +712,13 @@ Authentication and authorization are optional at runtime unless the correspondin
 | Route not proxied / 502 from nginx | Verify `registry-service` has the service's `rest_prefix`; check that `rest_host` matches the service's real HTTP host:port (defaults to `<service-name>:8081`); confirm nginx-sync has reloaded routes |
 | Nested menu not shown | Verify the parent menu is declared first, `parent_label_key` matches the parent's `label_key`, and both are in the same application |
 | ABAC policy not enforced | Verify `IAM_URL` is set in the backend, the policy's permission/conditions match, and the user JWT contains the expected attributes |
+| PlantX nginx 502 / 连不上后端 | `rest_host` 必须能被 nginx 容器访问；Windows Docker Desktop 默认把 `ports: - "8080:8080"` 绑到宿主机 localhost，局域网 IP 无法直接访问，需改成 `0.0.0.0:8080:8080` 或宿主机代理 |
+| `/api/<service>/v1/...` 404 | 后端服务需要剥掉 `/api/<service>` 前缀再交给 grpc-gateway；不要在前缀和网关注册路径之间再拼一层 |
+| 前端请求 `/api/<service>/v1/v1/...` 404 | SDK 生成的接口路径本身已带 `/v1/...`，`basePath` 只给到 `/api/<service>` 即可，不要重复加 `/v1` |
+| 微应用加载后页面空白、子路由不渲染 | 检查 `BrowserRouter` 的 `basename` 是否与 qiankun 传入的 `props.route` 一致 |
+| 集合/模型详情页点不开 | 检查详情页组件是否硬编码了错误的 basePath |
+| 子菜单不显示 | 当前用户 JWT 中是否包含对应 `requirePermission` |
+| 注册出现 name 为空的重复服务 | 手动注册脚本和 `gateway.AutoRegister` 不要同时跑；重复服务可通过 registry API 删除后重启服务重新注册 |
 
 ## 10. Related Files
 
