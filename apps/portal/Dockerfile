@@ -17,6 +17,9 @@ COPY services/order/web/order-sdk-kit ./services/order/web/order-sdk-kit
 COPY services/test-service/web/test-ui ./services/test-service/web/test-ui
 COPY services/test-service/web/test-sdk-api ./services/test-service/web/test-sdk-api
 
+COPY services/vector-model-service/web/vector-model-sdk-api ./services/vector-model-service/web/vector-model-sdk-api
+COPY services/vector-model-service/web/vector-model-ui ./services/vector-model-service/web/vector-model-ui
+
 COPY platform/tenant-service/web/tenant-admin-ui ./platform/tenant-service/web/tenant-admin-ui
 COPY platform/iam-service/web/iam-admin-ui ./platform/iam-service/web/iam-admin-ui
 COPY platform/gateway-service/web/gateway-admin-ui ./platform/gateway-service/web/gateway-admin-ui
@@ -29,6 +32,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @plantx/portal build
 RUN pnpm --filter @plantx/order-ui build
 RUN pnpm --filter @plantx/test-ui build
+RUN pnpm --filter @plantx/vector-model-ui build
 RUN pnpm --filter @plantx/tenant-admin-ui build
 RUN pnpm --filter @plantx/iam-admin-ui build
 RUN pnpm --filter @plantx/gateway-admin-ui build
@@ -46,6 +50,11 @@ RUN mkdir -p apps/portal/dist/apps/test-ui && \
     cp services/test-service/web/test-ui/dist/test-ui.iife.js apps/portal/dist/apps/test-ui/test-ui.js && \
     printf '%s' '<!DOCTYPE html><html><body><script>window.process={env:{NODE_ENV:"production"}};</script><script src="./test-ui.js"></script></body></html>' \
       > apps/portal/dist/apps/test-ui/index.html
+
+RUN mkdir -p apps/portal/dist/apps/vector-model-ui && \
+    cp services/vector-model-service/web/vector-model-ui/dist/vector-model-ui.iife.js apps/portal/dist/apps/vector-model-ui/vector-model-ui.js && \
+    printf '%s' '<!DOCTYPE html><html><body><script>window.process={env:{NODE_ENV:"production"}};</script><script src="./vector-model-ui.js"></script></body></html>' \
+      > apps/portal/dist/apps/vector-model-ui/index.html
 
 RUN mkdir -p apps/portal/dist/apps/tenant-admin-ui && \
     cp platform/tenant-service/web/tenant-admin-ui/dist/tenant-admin-ui.iife.js apps/portal/dist/apps/tenant-admin-ui/tenant-admin-ui.js && \

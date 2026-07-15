@@ -1,0 +1,325 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: VectorModelService API
+    description: |-
+        VectorModelService manages embedding model connectors and provides a unified
+         embedding endpoint that abstracts away the underlying provider (OpenAI-compatible).
+    version: 0.0.1
+paths:
+    /api/vector-model/v1/embed:
+        post:
+            tags:
+                - VectorModelService
+            description: |-
+                Embed produces an embedding vector using the specified model.
+                 It is the unified access point: caller provides model_id + input text,
+                 service routes to the correct provider (OpenAI-compatible API) and returns
+                 the vector.
+            operationId: VectorModelService_Embed
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EmbedRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmbedResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/vector-model/v1/models:
+        get:
+            tags:
+                - VectorModelService
+            description: ListModels lists models scoped to the current tenant.
+            operationId: VectorModelService_ListModels
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListModelsResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        post:
+            tags:
+                - VectorModelService
+            description: CreateModel registers a new vector model connector.
+            operationId: VectorModelService_CreateModel
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateModelRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/VectorModel'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/vector-model/v1/models/{id}:
+        get:
+            tags:
+                - VectorModelService
+            description: GetModel fetches a model by id.
+            operationId: VectorModelService_GetModel
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/VectorModel'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - VectorModelService
+            description: UpdateModel updates a model connector.
+            operationId: VectorModelService_UpdateModel
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateModelRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/VectorModel'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - VectorModelService
+            description: DeleteModel removes a model connector.
+            operationId: VectorModelService_DeleteModel
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeleteModelResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+components:
+    schemas:
+        CreateModelRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                modelId:
+                    type: string
+                providerType:
+                    type: integer
+                    format: enum
+                endpoint:
+                    type: string
+                dimensions:
+                    type: integer
+                    format: int32
+                labels:
+                    type: object
+                    additionalProperties:
+                        type: string
+                apiKeyEnv:
+                    type: string
+        DeleteModelResponse:
+            type: object
+            properties:
+                success:
+                    type: boolean
+        EmbedRequest:
+            type: object
+            properties:
+                modelId:
+                    type: string
+                inputs:
+                    type: array
+                    items:
+                        type: string
+        EmbedResponse:
+            type: object
+            properties:
+                modelId:
+                    type: string
+                embeddings:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EmbeddingVector'
+                dimensions:
+                    type: integer
+                    format: int32
+                providerModelId:
+                    type: string
+        EmbeddingVector:
+            type: object
+            properties:
+                values:
+                    type: array
+                    items:
+                        type: number
+                        format: float
+                dimensions:
+                    type: integer
+                    format: int32
+        GoogleProtobufAny:
+            type: object
+            properties:
+                '@type':
+                    type: string
+                    description: The type of the serialized message.
+            additionalProperties: true
+            description: Contains an arbitrary serialized message along with a @type that describes the type of the serialized message.
+        ListModelsResponse:
+            type: object
+            properties:
+                models:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/VectorModel'
+                nextPageToken:
+                    type: string
+                total:
+                    type: integer
+                    format: int32
+        Status:
+            type: object
+            properties:
+                code:
+                    type: integer
+                    description: The status code, which should be an enum value of [google.rpc.Code][google.rpc.Code].
+                    format: int32
+                message:
+                    type: string
+                    description: A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the [google.rpc.Status.details][google.rpc.Status.details] field, or localized by the client.
+                details:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleProtobufAny'
+                    description: A list of messages that carry the error details.  There is a common set of message types for APIs to use.
+            description: 'The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors).'
+        UpdateModelRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                name:
+                    type: string
+                modelId:
+                    type: string
+                providerType:
+                    type: integer
+                    format: enum
+                endpoint:
+                    type: string
+                dimensions:
+                    type: integer
+                    format: int32
+                labels:
+                    type: object
+                    additionalProperties:
+                        type: string
+                apiKeyEnv:
+                    type: string
+        VectorModel:
+            type: object
+            properties:
+                id:
+                    type: string
+                tenantId:
+                    type: string
+                name:
+                    type: string
+                modelId:
+                    type: string
+                providerType:
+                    type: integer
+                    format: enum
+                endpoint:
+                    type: string
+                dimensions:
+                    type: integer
+                    format: int32
+                labels:
+                    type: object
+                    additionalProperties:
+                        type: string
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
+            description: VectorModel represents a configured embedding model connector.
+tags:
+    - name: VectorModelService

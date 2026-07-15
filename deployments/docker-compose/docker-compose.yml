@@ -91,6 +91,7 @@ services:
     - registry-service
     - audit-service
     - demo-service
+    - vector-model-service
     networks:
     - plantx
   gateway:
@@ -104,6 +105,7 @@ services:
       CLIENT_ID: portal
       CLIENT_SECRET: portal
       SYNC_INTERVAL: '30'
+      AUTH_SERVICE_URL: auth-service:8081
     ports:
     - 80:80
     depends_on:
@@ -118,6 +120,7 @@ services:
     - portal
     - demo-service
     - demo-ui
+    - vector-model-service
     networks:
     - default
     - plantx
@@ -316,6 +319,39 @@ services:
         condition: service_healthy
     networks:
     - plantx
+  vector-model-service:
+    build:
+      context: ../..
+      dockerfile: services/vector-model-service/Dockerfile
+    environment:
+      GRPC_PORT: '8080'
+      HTTP_PORT: '8081'
+      VECTOR_MODEL_SERVICE_DATABASE_DSN: postgres://plantx:plantx@postgres:5432/plantx?sslmode=disable
+      VECTOR_MODEL_SERVICE_MIGRATIONS_DIR: /root/migrations
+      VECTOR_MODEL_SERVICE_NATS_URL: ''
+      MAXKEY_ISSUER: http://mock-auth:8080
+      MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
+      OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
+      IAM_SERVICE_TOKEN: internal-service-token
+      OTEL_EXPORTER_OTLP_ENDPOINT: ''
+      GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
+      REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
+      VECTOR_MODEL_SERVICE_GRPC_HOST: vector-model-service:8080
+      VECTOR_MODEL_SERVICE_REST_HOST: vector-model-service:8081
+      OPENAI_API_KEY: sk-placeholder-for-demo
+      DASHSCOPE_API_KEY: sk-placeholder-for-demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-auth:
+        condition: service_started
+      opa:
+        condition: service_started
+      registry-service:
+        condition: service_healthy
+    networks:
+    - plantx
   demo-ui:
     build:
       context: ../../demo_app/frontend
@@ -389,6 +425,12 @@ services:
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:
     - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pmaxkey"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
     - plantx
 
@@ -407,7 +449,14 @@ services:
     ports:
     - "9527:9527"
     depends_on:
-    - maxkey-mysql
+      maxkey-mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9527/sign/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
     - plantx
 
@@ -426,7 +475,14 @@ services:
     ports:
     - "9526:9526"
     depends_on:
-    - maxkey-mysql
+      maxkey-mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9526/maxkey-mgt-api/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
     - plantx
 

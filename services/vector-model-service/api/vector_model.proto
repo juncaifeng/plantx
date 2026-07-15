@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package plantx.vector_model.v1;
+
+option go_package = "github.com/plantx/services/vector-model-service/api";
+
+import "google/api/annotations.proto";
+import "plantx/kit/authz.proto";
+import "google/protobuf/timestamp.proto";
+
+// VectorModelService manages embedding model connectors and provides a unified
+// embedding endpoint that abstracts away the underlying provider (OpenAI-compatible).
+service VectorModelService {
+  // CreateModel registers a new vector model connector.
+  rpc CreateModel(CreateModelRequest) returns (VectorModel) {
+    option (google.api.http) = {
+      post: "/api/vector-model/v1/models"
+      body: "*"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "create"
+    };
+  }
+
+  // GetModel fetches a model by id.
+  rpc GetModel(GetModelRequest) returns (VectorModel) {
+    option (google.api.http) = {
+      get: "/api/vector-model/v1/models/{id}"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "read"
+    };
+  }
+
+  // ListModels lists models scoped to the current tenant.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option (google.api.http) = {
+      get: "/api/vector-model/v1/models"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "list"
+    };
+  }
+
+  // UpdateModel updates a model connector.
+  rpc UpdateModel(UpdateModelRequest) returns (VectorModel) {
+    option (google.api.http) = {
+      put: "/api/vector-model/v1/models/{id}"
+      body: "*"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "update"
+    };
+  }
+
+  // DeleteModel removes a model connector.
+  rpc DeleteModel(DeleteModelRequest) returns (DeleteModelResponse) {
+    option (google.api.http) = {
+      delete: "/api/vector-model/v1/models/{id}"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "delete"
+    };
+  }
+
+  // Embed produces an embedding vector using the specified model.
+  rpc Embed(EmbedRequest) returns (EmbedResponse) {
+    option (google.api.http) = {
+      post: "/api/vector-model/v1/embed"
+      body: "*"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "vector-model"
+      resource: "vectormodel"
+      operation: "embed"
+    };
+  }
+}
+
+// ProviderType enumerates supported embedding providers.
+enum ProviderType {
+  PROVIDER_TYPE_UNSPECIFIED = 0;
+  PROVIDER_TYPE_OPENAI_COMPATIBLE = 1;
+}
+
+// VectorModel represents a configured embedding model connector.
+message VectorModel {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string model_id = 4;
+  ProviderType provider_type = 5;
+  string endpoint = 6;
+  int32 dimensions = 7;
+  map<string, string> labels = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message CreateModelRequest {
+  string name = 1;
+  string model_id = 2;
+  ProviderType provider_type = 3;
+  string endpoint = 4;
+  int32 dimensions = 5;
+  map<string, string> labels = 6;
+  string api_key_env = 7;
+}
+
+message GetModelRequest {
+  string id = 1;
+}
+
+message ListModelsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListModelsResponse {
+  repeated VectorModel models = 1;
+  string next_page_token = 2;
+  int32 total = 3;
+}
+
+message UpdateModelRequest {
+  string id = 1;
+  optional string name = 2;
+  optional string model_id = 3;
+  optional ProviderType provider_type = 4;
+  optional string endpoint = 5;
+  optional int32 dimensions = 6;
+  map<string, string> labels = 7;
+  optional string api_key_env = 8;
+}
+
+message DeleteModelRequest {
+  string id = 1;
+}
+
+message DeleteModelResponse {
+  bool success = 1;
+}
+
+message EmbedRequest {
+  string model_id = 1;
+  repeated string inputs = 2;
+}
+
+message EmbeddingVector {
+  repeated float values = 1 [packed=true];
+  int32 dimensions = 2;
+}
+
+message EmbedResponse {
+  string model_id = 1;
+  repeated EmbeddingVector embeddings = 2;
+  int32 dimensions = 3;
+  string provider_model_id = 4;
+}
