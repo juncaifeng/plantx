@@ -22,10 +22,13 @@ import (
 
 // Options configures the MaxKey authenticator.
 type Options struct {
-	Issuer       string
+	Issuer   string
+	Audience string
+	// JWKSURL is the IdP JWKS endpoint. PublicKeyPEM is a static fallback key.
 	JWKSURL      string
 	PublicKeyPEM string
-	// SkipVerify is for testing/stub mode only.
+	// SkipVerify is for testing/stub mode only. It accepts well-formed JWTs
+	// without signature verification and must NEVER be enabled in production.
 	SkipVerify bool
 }
 
@@ -39,6 +42,9 @@ type Authenticator struct {
 
 // New creates a MaxKey authenticator.
 func New(opts Options) *Authenticator {
+	if opts.SkipVerify {
+		fmt.Fprintln(os.Stderr, "WARNING: maxkey SkipVerify=true, signature verification DISABLED — testing only, never enable in production")
+	}
 	return &Authenticator{
 		opts:   opts,
 		keys:   make(map[string]*rsa.PublicKey),
@@ -58,7 +64,16 @@ func (a *Authenticator) Authenticate(_ context.Context, credential string) (*aut
 		return a.parseUnverified(token)
 	}
 
-	parser := jwt.NewParser(jwt.WithIssuer(a.opts.Issuer))
+	// Always require `exp`; non-expiring tokens are a security risk and no
+	// current IdP in this stack (mock-auth, MaxKey) omits it.
+	parserOpts := []jwt.ParserOption{jwt.WithExpirationRequired()}
+	if a.opts.Issuer != "" {
+		parserOpts = append(parserOpts, jwt.WithIssuer(a.opts.Issuer))
+	}
+	if a.opts.Audience != "" {
+		parserOpts = append(parserOpts, jwt.WithAudience(a.opts.Audience))
+	}
+	parser := jwt.NewParser(parserOpts...)
 	parsed, err := parser.Parse(token, func(t *jwt.Token) (interface{}, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
@@ -180,12 +195,15 @@ type jwks struct {
 func (a *Authenticator) refreshKeys() error {
 	resp, err := a.client.Get(a.opts.JWKSURL)
 	if err != nil {
-		return err
+		return fmt.Errorf("fetch JWKS: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("JWKS endpoint returned %d", resp.StatusCode)
+	}
 	var j jwks
 	if err := json.NewDecoder(resp.Body).Decode(&j); err != nil {
-		return err
+		return fmt.Errorf("decode JWKS: %w", err)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -236,6 +254,7 @@ func parsePublicKeyPEM(pemData string) (*rsa.PublicKey, error) {
 func EnvOptions(prefix string) Options {
 	return Options{
 		Issuer:       os.Getenv(prefix + "_ISSUER"),
+		Audience:     os.Getenv(prefix + "_AUDIENCE"),
 		JWKSURL:      os.Getenv(prefix + "_JWKS_URL"),
 		PublicKeyPEM: os.Getenv(prefix + "_PUBLIC_KEY_PEM"),
 		SkipVerify:   os.Getenv(prefix+"_SKIP_VERIFY") == "true",

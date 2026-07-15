@@ -29,6 +29,7 @@ export interface Service {
   name: string;
   grpcHost: string;
   restPrefix: string;
+  restHost?: string;
   routes?: Route[];
   microApps?: MicroApp[];
   applicationId?: string;
@@ -42,6 +43,7 @@ export interface RegisterServiceRequest {
   restPrefix: string;
   applicationId?: string;
   applicationKey?: string;
+  restHost?: string;
 }
 
 export interface DeregisterServiceRequest {

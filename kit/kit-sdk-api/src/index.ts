@@ -65,3 +65,5 @@ export { KitApiClient as ApiClient };
 export function createClient(options: KitClientOptions): KitApiClient {
   return new KitApiClient(options);
 }
+
+export * from './auth.js';

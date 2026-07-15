@@ -155,7 +155,7 @@ func (r *PostgresRepo) GetApplicationMicroApps(ctx context.Context, applicationI
 }
 
 // RegisterService persists a service, upserting by name.
-func (r *PostgresRepo) RegisterService(ctx context.Context, name, grpcHost, restPrefix, applicationID string) (*domain.Service, error) {
+func (r *PostgresRepo) RegisterService(ctx context.Context, name, grpcHost, restPrefix, restHost, applicationID string) (*domain.Service, error) {
 	appID := nullUUID(applicationID)
 	if applicationID == "" {
 		// Default to the platform application for backwards compatibility.
@@ -167,6 +167,7 @@ func (r *PostgresRepo) RegisterService(ctx context.Context, name, grpcHost, rest
 		Name:          name,
 		GrpcHost:      grpcHost,
 		RestPrefix:    restPrefix,
+		RestHost:      nullString(restHost),
 		ApplicationID: appID,
 		Status:        string(domain.ResourceStatusOnline),
 	})
@@ -442,6 +443,7 @@ func (r *PostgresRepo) serviceToDomain(ctx context.Context, svc sqlc.RegistrySer
 		Name:       svc.Name,
 		GrpcHost:   svc.GrpcHost,
 		RestPrefix: svc.RestPrefix,
+		RestHost:   svc.RestHost.String,
 		Routes: []*domain.Route{
 			{Path: svc.RestPrefix, Method: "*"},
 		},

@@ -1,0 +1,31 @@
+service:
+  name: tenant-service
+  grpc_host: ${TENANT_SERVICE_GRPC_HOST:-tenant-service:8080}
+  rest_host: ${TENANT_SERVICE_REST_HOST:-tenant-service:8081}
+  rest_prefix: /api/tenant/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: platform
+  name: Platform
+  label_key: nav.admin
+
+permissions:
+  - name: tenant:read
+    resource: tenant
+    operation: read
+    label_key: permission.tenant.read
+    description: View tenants
+  - name: tenant:manage
+    resource: tenant
+    operation: manage
+    label_key: permission.tenant.manage
+    description: Manage tenants
+
+micro_apps:
+  - name: tenant-admin-ui
+    route: /admin/tenants
+    bundle_url: /apps/tenant-admin-ui/tenant-admin-ui.js
+    menu_label_key: nav.tenants
+    require_permission: tenant:read

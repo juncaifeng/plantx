@@ -1,0 +1,83 @@
+service:
+  name: vector-model-service
+  grpc_host: ${VECTOR_MODEL_SERVICE_GRPC_HOST:-vector-model-service:8080}
+  rest_host: ${VECTOR_MODEL_SERVICE_REST_HOST:-vector-model-service:8081}
+  rest_prefix: /api/vector-model/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: vector-model
+  name: Vector Model
+  label_key: nav.vector_model
+  icon: RobotOutlined
+  sort_order: 30
+
+infrastructure:
+  database:
+    enabled: true
+    driver: postgres
+    migrations_dir: ./migrations
+  event_bus:
+    enabled: false
+
+permissions:
+  - name: vectormodel:create
+    resource: vectormodel
+    operation: create
+    label_key: permission.vectormodel.create
+    description: Register new vector model connectors
+  - name: vectormodel:read
+    resource: vectormodel
+    operation: read
+    label_key: permission.vectormodel.read
+    description: View vector model connectors
+  - name: vectormodel:list
+    resource: vectormodel
+    operation: list
+    label_key: permission.vectormodel.list
+    description: List vector models
+  - name: vectormodel:update
+    resource: vectormodel
+    operation: update
+    label_key: permission.vectormodel.update
+    description: Update vector model connectors
+  - name: vectormodel:delete
+    resource: vectormodel
+    operation: delete
+    label_key: permission.vectormodel.delete
+    description: Delete vector model connectors
+  - name: vectormodel:embed
+    resource: vectormodel
+    operation: embed
+    label_key: permission.vectormodel.embed
+    description: Call embedding API through the connector
+
+default_roles:
+  - name: vectormodel_viewer
+    label_key: role.vectormodel_viewer
+    description: Can view models and call embedding
+    permissions: [vectormodel:read, vectormodel:list, vectormodel:embed]
+  - name: vectormodel_admin
+    label_key: role.vectormodel_admin
+    description: Full access to manage vector models
+    permissions: [vectormodel:create, vectormodel:read, vectormodel:list, vectormodel:update, vectormodel:delete, vectormodel:embed]
+
+micro_apps:
+  - name: vector-model-ui
+    route: /vector-model
+    bundle_url: /apps/vector-model-ui/vector-model-ui.js
+    menu_label_key: nav.vector_model
+    require_permission: vectormodel:read
+
+menus:
+  - key: /vector-model
+    label_key: nav.vector_model
+    route: /vector-model
+    icon: RobotOutlined
+    micro_app_name: vector-model-ui
+    require_permission: vectormodel:read
+
+rpc_permissions:
+  - rpc: Embed
+    permission: vectormodel:embed

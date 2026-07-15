@@ -32,6 +32,49 @@ service IAMService {
     };
   }
 
+  rpc GetUser(GetUserRequest) returns (User) {
+    option (google.api.http) = {
+      get: "/api/iam/v1/users/{id}"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "iam"
+      resource: "user"
+      operation: "read"
+    };
+  }
+
+  rpc UpdateUser(UpdateUserRequest) returns (User) {
+    option (google.api.http) = {
+      put: "/api/iam/v1/users/{id}"
+      body: "*"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "iam"
+      resource: "user"
+      operation: "update"
+    };
+  }
+
+  rpc DeleteUser(DeleteUserRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      delete: "/api/iam/v1/users/{id}"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "iam"
+      resource: "user"
+      operation: "delete"
+    };
+  }
+
+  rpc SyncUserFromJWT(SyncUserFromJWTRequest) returns (User) {
+    option (google.api.http) = {
+      post: "/api/iam/v1/users/sync"
+      body: "*"
+    };
+    // Intentionally no authz action: any authenticated user may sync their own
+    // profile from the JWT. The handler reads the current caller from context.
+  }
+
   rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
     option (google.api.http) = {
       get: "/api/iam/v1/roles"
@@ -122,13 +165,74 @@ service IAMService {
       operation: "delete"
     };
   }
+
+  rpc ListAttributes(ListAttributesRequest) returns (ListAttributesResponse) {
+    option (google.api.http) = { get: "/api/iam/v1/attributes" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "attribute" operation: "list" };
+  }
+  rpc CreateAttribute(CreateAttributeRequest) returns (Attribute) {
+    option (google.api.http) = { post: "/api/iam/v1/attributes" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "attribute" operation: "create" };
+  }
+  rpc UpdateAttribute(UpdateAttributeRequest) returns (Attribute) {
+    option (google.api.http) = { put: "/api/iam/v1/attributes/{id}" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "attribute" operation: "update" };
+  }
+  rpc DeleteAttribute(DeleteAttributeRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { delete: "/api/iam/v1/attributes/{id}" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "attribute" operation: "delete" };
+  }
+
+  rpc ListConditions(ListConditionsRequest) returns (ListConditionsResponse) {
+    option (google.api.http) = { get: "/api/iam/v1/conditions" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "condition" operation: "list" };
+  }
+  rpc CreateCondition(CreateConditionRequest) returns (Condition) {
+    option (google.api.http) = { post: "/api/iam/v1/conditions" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "condition" operation: "create" };
+  }
+  rpc UpdateCondition(UpdateConditionRequest) returns (Condition) {
+    option (google.api.http) = { put: "/api/iam/v1/conditions/{id}" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "condition" operation: "update" };
+  }
+  rpc DeleteCondition(DeleteConditionRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { delete: "/api/iam/v1/conditions/{id}" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "condition" operation: "delete" };
+  }
+
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse) {
+    option (google.api.http) = { get: "/api/iam/v1/policies" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "policy" operation: "list" };
+  }
+  rpc CreatePolicy(CreatePolicyRequest) returns (Policy) {
+    option (google.api.http) = { post: "/api/iam/v1/policies" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "policy" operation: "create" };
+  }
+  rpc UpdatePolicy(UpdatePolicyRequest) returns (Policy) {
+    option (google.api.http) = { put: "/api/iam/v1/policies/{id}" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "policy" operation: "update" };
+  }
+  rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { delete: "/api/iam/v1/policies/{id}" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "policy" operation: "delete" };
+  }
+
+  rpc EvaluatePolicy(EvaluatePolicyRequest) returns (EvaluatePolicyResponse) {
+    option (google.api.http) = { post: "/api/iam/v1/policies/evaluate" body: "*" };
+    option (plantx.kit.authz.action) = { service: "iam" resource: "policy" operation: "read" };
+  }
 }
 
 message User {
   string id = 1;
   string username = 2;
-  string tenant_id = 3;
+  string tenant_id = 3 [json_name = "tenantId"];
   repeated string role_ids = 4;
+  string email = 5;
+  string display_name = 6 [json_name = "displayName"];
+  string status = 7;
+  string external_id = 8 [json_name = "externalId"];
+  string provider = 9;
 }
 
 message Role {
@@ -154,8 +258,36 @@ message ListUsersResponse {
 
 message CreateUserRequest {
   string username = 1;
-  string tenant_id = 2;
+  string tenant_id = 2 [json_name = "tenantId"];
   repeated string role_ids = 3;
+  string email = 4;
+  string display_name = 5 [json_name = "displayName"];
+  string external_id = 6 [json_name = "externalId"];
+  string provider = 7;
+}
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  string username = 2;
+  string tenant_id = 3 [json_name = "tenantId"];
+  repeated string role_ids = 4;
+  string email = 5;
+  string display_name = 6 [json_name = "displayName"];
+  string status = 7;
+}
+
+message DeleteUserRequest {
+  string id = 1;
+}
+
+message SyncUserFromJWTRequest {
+  // Optional override for the identity provider. If empty the server uses
+  // the issuer claim from the currently authenticated JWT.
+  string provider = 1;
 }
 
 message ListRolesRequest {}
@@ -200,4 +332,95 @@ message CreatePermissionRequest {
 
 message DeletePermissionRequest {
   string id = 1;
+}
+
+message Attribute {
+  string id = 1;
+  string key = 2;
+  string value_type = 3 [json_name = "valueType"];
+  string description = 4;
+}
+
+message Condition {
+  string id = 1;
+  string name = 2;
+  string attribute_key = 3 [json_name = "attributeKey"];
+  string operator = 4;
+  string value = 5;
+  string description = 6;
+}
+
+message Policy {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string permissions = 4;
+  repeated string condition_ids = 5;
+  string effect = 6;
+  int32 priority = 7;
+}
+
+message ListAttributesRequest {}
+message ListAttributesResponse { repeated Attribute attributes = 1; }
+message CreateAttributeRequest {
+  string key = 1;
+  string value_type = 2 [json_name = "valueType"];
+  string description = 3;
+}
+message UpdateAttributeRequest {
+  string id = 1;
+  string key = 2;
+  string value_type = 3 [json_name = "valueType"];
+  string description = 4;
+}
+message DeleteAttributeRequest { string id = 1; }
+
+message ListConditionsRequest {}
+message ListConditionsResponse { repeated Condition conditions = 1; }
+message CreateConditionRequest {
+  string name = 1;
+  string attribute_key = 2 [json_name = "attributeKey"];
+  string operator = 3;
+  string value = 4;
+  string description = 5;
+}
+message UpdateConditionRequest {
+  string id = 1;
+  string name = 2;
+  string attribute_key = 3 [json_name = "attributeKey"];
+  string operator = 4;
+  string value = 5;
+  string description = 6;
+}
+message DeleteConditionRequest { string id = 1; }
+
+message ListPoliciesRequest {}
+message ListPoliciesResponse { repeated Policy policies = 1; }
+message CreatePolicyRequest {
+  string name = 1;
+  string description = 2;
+  repeated string permissions = 3;
+  repeated string condition_ids = 4;
+  string effect = 5;
+  int32 priority = 6;
+}
+message UpdatePolicyRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string permissions = 4;
+  repeated string condition_ids = 5;
+  string effect = 6;
+  int32 priority = 7;
+}
+message DeletePolicyRequest { string id = 1; }
+
+message EvaluatePolicyRequest {
+  string permission = 1;
+  map<string, string> user_attributes = 2;
+  map<string, string> resource_attributes = 3;
+}
+message EvaluatePolicyResponse {
+  bool allowed = 1;
+  string reason = 2;
 }

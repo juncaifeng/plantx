@@ -1,0 +1,22 @@
+FROM golang:1.24-alpine AS builder
+WORKDIR /app
+ENV GOPROXY=https://mirrors.aliyun.com/goproxy,https://proxy.golang.org,direct
+COPY kit/kit-go/go.mod kit/kit-go/go.sum ./kit/kit-go/
+COPY kit/kit-go/gateway/go.mod kit/kit-go/gateway/go.sum ./kit/kit-go/gateway/
+COPY platform/registry-service/go.mod platform/registry-service/go.sum ./platform/registry-service/
+COPY platform/registry-service/api/go.mod platform/registry-service/api/go.sum ./platform/registry-service/api/
+COPY platform/iam-service/go.mod platform/iam-service/go.sum ./platform/iam-service/
+COPY platform/auth-service/go.mod platform/auth-service/go.sum ./platform/auth-service/
+RUN cd platform/auth-service && go mod download
+COPY kit/kit-go/ ./kit/kit-go/
+COPY platform/registry-service/ ./platform/registry-service/
+COPY platform/iam-service/ ./platform/iam-service/
+COPY platform/auth-service/ ./platform/auth-service/
+RUN cd platform/auth-service && go build -o /bin/auth-service ./cmd
+
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
+WORKDIR /root/
+COPY --from=builder /bin/auth-service .
+EXPOSE 8080
+CMD ["./auth-service"]

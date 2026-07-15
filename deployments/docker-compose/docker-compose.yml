@@ -32,6 +32,7 @@ services:
       context: ../../deployments/docker-compose/mock-auth
     environment:
       KEY_PATH: /data/mock-auth-key.pem
+      IAM_URL: http://iam-service:8081
     volumes:
     - mock_auth_data:/data
     ports:
@@ -59,6 +60,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       TEMPORAL_HOST: temporal-server:7233
     depends_on:
       postgres:
@@ -89,6 +91,7 @@ services:
     - registry-service
     - audit-service
     - demo-service
+    - vector-model-service
     networks:
     - plantx
   gateway:
@@ -102,6 +105,7 @@ services:
       CLIENT_ID: portal
       CLIENT_SECRET: portal
       SYNC_INTERVAL: '30'
+      AUTH_SERVICE_URL: auth-service:8081
     ports:
     - 80:80
     depends_on:
@@ -116,6 +120,7 @@ services:
     - portal
     - demo-service
     - demo-ui
+    - vector-model-service
     networks:
     - default
     - plantx
@@ -131,6 +136,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       OTEL_EXPORTER_OTLP_ENDPOINT: ''
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
@@ -157,6 +163,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
@@ -182,6 +189,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
@@ -200,15 +208,42 @@ services:
     environment:
       GRPC_PORT: '8080'
       HTTP_PORT: '8081'
+      IAM_DATABASE_DSN: postgres://plantx:plantx@postgres:5432/plantx?sslmode=disable
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
       mock-auth:
         condition: service_started
       opa:
+        condition: service_started
+      registry-service:
+        condition: service_healthy
+    networks:
+    - plantx
+  auth-service:
+    build:
+      context: ../..
+      dockerfile: deployments/docker-compose/Dockerfile.auth
+    environment:
+      GRPC_PORT: '8080'
+      HTTP_PORT: '8081'
+      AUTH_IDP_PROVIDER: mock
+      MOCK_AUTH_URL: http://mock-auth:8080
+      IAM_SERVICE_GRPC_ADDR: iam-service:8080
+      MAXKEY_ISSUER: http://mock-auth:8080
+      MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
+      OPA_URL: http://opa:8181
+      REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
+    depends_on:
+      mock-auth:
+        condition: service_started
+      opa:
+        condition: service_started
+      iam-service:
         condition: service_started
       registry-service:
         condition: service_healthy
@@ -224,6 +259,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
@@ -245,6 +281,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
@@ -266,6 +303,7 @@ services:
       MAXKEY_ISSUER: http://mock-auth:8080
       MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
       OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
       GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
     depends_on:
@@ -273,6 +311,39 @@ services:
         condition: service_healthy
       nats:
         condition: service_started
+      mock-auth:
+        condition: service_started
+      opa:
+        condition: service_started
+      registry-service:
+        condition: service_healthy
+    networks:
+    - plantx
+  vector-model-service:
+    build:
+      context: ../..
+      dockerfile: services/vector-model-service/Dockerfile
+    environment:
+      GRPC_PORT: '8080'
+      HTTP_PORT: '8081'
+      VECTOR_MODEL_SERVICE_DATABASE_DSN: postgres://plantx:plantx@postgres:5432/plantx?sslmode=disable
+      VECTOR_MODEL_SERVICE_MIGRATIONS_DIR: /root/migrations
+      VECTOR_MODEL_SERVICE_NATS_URL: ''
+      MAXKEY_ISSUER: http://mock-auth:8080
+      MAXKEY_JWKS_URL: http://mock-auth:8080/.well-known/jwks.json
+      OPA_URL: http://opa:8181
+      IAM_URL: http://iam-service:8081
+      IAM_SERVICE_TOKEN: internal-service-token
+      OTEL_EXPORTER_OTLP_ENDPOINT: ''
+      GATEWAY_SERVICE_GRPC_ADDR: gateway-service:8080
+      REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
+      VECTOR_MODEL_SERVICE_GRPC_HOST: vector-model-service:8080
+      VECTOR_MODEL_SERVICE_REST_HOST: vector-model-service:8081
+      OPENAI_API_KEY: sk-placeholder-for-demo
+      DASHSCOPE_API_KEY: sk-placeholder-for-demo
+    depends_on:
+      postgres:
+        condition: service_healthy
       mock-auth:
         condition: service_started
       opa:
@@ -328,8 +399,140 @@ services:
     - registry-service
     networks:
     - plantx
+
+  # ────────────────────────────────────────────────────────────────────
+  # MaxKey 单点登录认证平台（profile: maxkey）
+  # 默认不启动，保持 mock-auth 调试链路不变。
+  # 调试 MaxKey 对接：
+  #   1) 首次启动前下载建库 SQL：  bash scripts/fetch-maxkey-sql.sh
+  #   2) 拉起 MaxKey 栈：           docker compose --profile maxkey up -d
+  #   3) 管理后台 http://localhost:8088/maxkey-mgt/ （默认 admin/maxkey）
+  # plantx 服务接入时，MAXKEY_ISSUER / MAXKEY_JWKS_URL 指向：
+  #   http://maxkey-nginx/sign  与  http://maxkey-nginx/sign/oauth/v20/jwks
+  # ────────────────────────────────────────────────────────────────────
+  maxkey-mysql:
+    image: mysql:8.4.2
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mysql
+    hostname: maxkey-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: maxkey
+      MYSQL_DATABASE: maxkey
+    volumes:
+    - maxkey_mysql_data:/var/lib/mysql
+    - ./maxkey/mysql/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+    - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pmaxkey"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+    - plantx
+
+  maxkey:
+    image: maxkeytop/maxkey:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey
+    hostname: maxkey
+    environment:
+      DATABASE_HOST: maxkey-mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: maxkey
+      DATABASE_USER: root
+      DATABASE_PWD: maxkey
+    ports:
+    - "9527:9527"
+    depends_on:
+      maxkey-mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9527/sign/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+    - plantx
+
+  maxkey-mgt:
+    image: maxkeytop/maxkey-mgt:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mgt
+    hostname: maxkey-mgt
+    environment:
+      DATABASE_HOST: maxkey-mysql
+      DATABASE_PORT: "3306"
+      DATABASE_NAME: maxkey
+      DATABASE_USER: root
+      DATABASE_PWD: maxkey
+    ports:
+    - "9526:9526"
+    depends_on:
+      maxkey-mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9526/maxkey-mgt-api/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+    - plantx
+
+  maxkey-frontend:
+    image: maxkeytop/maxkey-frontend:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-frontend
+    hostname: maxkey-frontend
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+    - "8527:8527"
+    networks:
+    - plantx
+
+  maxkey-mgt-frontend:
+    image: maxkeytop/maxkey-mgt-frontend:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-mgt-frontend
+    hostname: maxkey-mgt-frontend
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+    - "8526:8526"
+    networks:
+    - plantx
+
+  maxkey-nginx:
+    image: nginx:latest
+    profiles:
+    - maxkey
+    container_name: plantx-maxkey-nginx
+    hostname: maxkey-nginx
+    volumes:
+    - ./maxkey/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+    - "8088:80"
+    depends_on:
+    - maxkey
+    - maxkey-mgt
+    - maxkey-frontend
+    - maxkey-mgt-frontend
+    networks:
+    - plantx
+
 volumes:
   postgres_data: null
   mock_auth_data: null
+  maxkey_mysql_data: null
 networks:
   plantx: null

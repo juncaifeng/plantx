@@ -8,9 +8,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/plantx/kit/kit-cli/internal/gen"
 )
 
-// Generate generates code from proto and sqlc sources.
+// Generate generates code from proto, sqlc, and service config sources.
 func Generate(_ []string) {
 	root, err := findProjectRoot()
 	if err != nil {
@@ -43,7 +45,58 @@ func Generate(_ []string) {
 		os.Exit(1)
 	}
 
+	if err := generateFromServiceConfigs(root); err != nil {
+		fmt.Fprintf(os.Stderr, "config codegen failed: %v\n", err)
+		os.Exit(1)
+	}
+
 	fmt.Println("generate complete")
+}
+
+// generateFromServiceConfigs scans platform/ and services/ for service.yaml files
+// and generates type-safe constants for permissions, menus, micro-apps.
+func generateFromServiceConfigs(root string) error {
+	svcRoots := []string{
+		filepath.Join(root, "platform"),
+		filepath.Join(root, "services"),
+	}
+	for _, svcRoot := range svcRoots {
+		entries, err := os.ReadDir(svcRoot)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return err
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			svcDir := filepath.Join(svcRoot, entry.Name())
+			cfgPath := filepath.Join(svcDir, "config", "service.yaml")
+			if _, err := os.Stat(cfgPath); err != nil {
+				continue
+			}
+			// Go output: internal/perm/ (or fallback to config/ if perm dir doesn't exist)
+			goOut := filepath.Join(svcDir, "internal", "perm")
+			// TS output: web/<svc>-sdk-api/src/generated/
+			tsOut := ""
+			webSDKDir := filepath.Join(svcDir, "web", entry.Name()+"-sdk-api", "src", "generated")
+			if st, err := os.Stat(filepath.Dir(webSDKDir)); err == nil && st.IsDir() {
+				tsOut = webSDKDir
+			} else if st, err := os.Stat(filepath.Join(svcDir, "web")); err == nil && st.IsDir() {
+				tsOut = webSDKDir
+			}
+			// Rego output: deployments/opa/policies/
+			regoOut := filepath.Join(root, "deployments", "opa", "policies")
+			if err := gen.LoadAndGenerate(svcDir, goOut, tsOut, regoOut); err != nil {
+				return fmt.Errorf("service %s: %w", entry.Name(), err)
+			}
+			fmt.Printf("  config-gen: %s -> Go:%s TS:%v\n", entry.Name(),
+				filepath.Join("internal", "perm"), tsOut != "")
+		}
+	}
+	return nil
 }
 
 func goPlugins(out string) []map[string]any {

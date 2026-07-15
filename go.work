@@ -7,6 +7,7 @@ use (
 	./kit/kit-go
 	./kit/kit-go/gateway
 	./platform/audit-service
+	./platform/auth-service
 	./platform/gateway-service
 	./platform/iam-service
 	./platform/notification-service
@@ -16,4 +17,5 @@ use (
 	./platform/tenant-service
 	./services/order
 	./services/test-service
+	./services/vector-model-service
 )

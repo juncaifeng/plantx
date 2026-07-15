@@ -1,0 +1,17 @@
+service:
+  name: auth-service
+  grpc_host: ${AUTH_SERVICE_GRPC_HOST:-auth-service:8080}
+  rest_host: ${AUTH_SERVICE_REST_HOST:-auth-service:8081}
+  rest_prefix: /api/auth/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: platform
+  name: Platform
+  label_key: nav.admin
+
+auth:
+  public_rpcs:
+    - /plantx.auth.v1.AuthService/Register
+    - /plantx.auth.v1.AuthService/Login

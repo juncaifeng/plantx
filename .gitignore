@@ -51,3 +51,6 @@ mock-auth.exe
 .playwright-cli/
 .playwright-mcp/
 .agents/
+
+# Temp build directories
+*-dist-build/

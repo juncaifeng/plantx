@@ -320,6 +320,7 @@ message Service {
   string application_id = 7;
   string application_key = 8;
   ResourceStatus status = 9;
+  string rest_host = 10;
 }
 
 message Route {
@@ -345,6 +346,7 @@ message RegisterServiceRequest {
   string rest_prefix = 3;
   string application_id = 4;
   string application_key = 5;
+  string rest_host = 6;
 }
 
 message DeregisterServiceRequest {

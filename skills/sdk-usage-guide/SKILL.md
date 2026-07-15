@@ -8,8 +8,8 @@ description: >
   business services or micro-frontends on PlantX.
 metadata:
   author: PlantX Platform Team
-  version: "1.4"
-  updated: "2026-07-01"
+  version: "1.5"
+  updated: "2026-07-02"
 ---
 
 # PlantX SDK Usage Guide
@@ -21,7 +21,7 @@ This skill guides business developers through building on the PlantX platform.
 PlantX is a multi-tenant micro-frontend + microservices platform:
 
 - **Platform services**
-  - `iam-service`: users, roles, permissions
+  - `iam-service`: users, roles, permissions, and ABAC (attributes, conditions, policies)
   - `tenant-service`: tenant management
   - `registry-service`: service, application, micro-app, and menu registration
   - `gateway-service`: legacy/management registry API (not the request proxy)
@@ -36,7 +36,7 @@ PlantX is a multi-tenant micro-frontend + microservices platform:
 
 | Package | Language/Framework | Purpose |
 |---------|-------------------|---------|
-| `@plantx/kit-sdk-api` | TypeScript | HTTP clients for platform services (registry, iam, tenant, gateway, audit) |
+| `@plantx/kit-sdk-api` | TypeScript | HTTP clients for platform services (registry, iam with ABAC, tenant, gateway, audit) |
 | `@plantx/kit-sdk-kit` | React | React context and hooks built on `kit-sdk-api`, including `useKitUser`, `useKitTenant`, `useKitPermission`, `useApplications`, `useMenus`, `useMicroApps`. `useMenus`/`useMicroApps` filter online resources by default |
 | `@plantx/kit-ui` | React | Minimal placeholder UI components (`KitLayout`, `UserMenu`). Depends on antd but does not yet use antd components internally |
 | `github.com/plantx/kit/kit-go` | Go | Server framework with auth, authz, db, events, and gateway registration. `gateway.AutoRegister` supports `WithApplication`, `WithMicroApp`, and `WithMenu` |
@@ -219,6 +219,60 @@ The frontend only needs to build and deploy static assets to the configured `bun
 const orders = await apiClient.get<{ orders: any[] }>('/api/order/v1/orders');
 ```
 
+**Generated SDK basePath**: if you generate a TypeScript SDK from the service's OpenAPI spec, the generated methods usually already include `/v1/...`. Set `basePath` to `/api/order` only, not `/api/order/v1`, to avoid double-prefixing (`/api/order/v1/v1/...`).
+
+### 3.10 ABAC (Attribute-Based Access Control)
+
+`iam-service` now supports ABAC policies in addition to RBAC. An ABAC policy contains:
+
+- **Attribute**: a named attribute such as `department` with a value type (e.g. `string`).
+- **Condition**: a rule that compares an attribute value against an expected value using operators `eq`, `ne`, `in`, or `not_in`.
+- **Policy**: binds permissions to a set of conditions with an `allow` or `deny` effect and a priority.
+
+Use `IAMServiceClient` to manage them:
+
+```typescript
+import { IAMServiceClient } from '@plantx/kit-sdk-api/iam';
+
+const iam = new IAMServiceClient(apiClient);
+
+// Attributes
+const attr = await iam.createAttribute({
+  key: 'department',
+  valueType: 'string',
+  description: 'User department',
+});
+const { attributes } = await iam.listAttributes();
+
+// Conditions
+const cond = await iam.createCondition({
+  name: 'sales-dept',
+  attributeKey: 'department',
+  operator: 'eq',
+  value: 'sales',
+});
+const { conditions } = await iam.listConditions();
+
+// Policies
+const policy = await iam.createPolicy({
+  name: 'sales-can-list-items',
+  description: 'Allow sales users to list items',
+  effect: 'allow',
+  priority: 10,
+  permissions: ['item:list'],
+  conditionIds: [cond.id],
+});
+const { policies } = await iam.listPolicies();
+
+// Evaluate a policy manually
+const decision = await iam.evaluatePolicy({
+  permission: 'item:list',
+  userAttributes: { department: 'sales' },
+});
+```
+
+The `kit-go` authz interceptor evaluates ABAC automatically after OPA/RBAC when the backend is configured with `IAM_URL` (see section 4.9).
+
 ## 4. Backend Development
 
 ### 4.1 Service Structure
@@ -324,9 +378,12 @@ gateway.AutoRegister("order-service",
         SortOrder:         20,
         MicroAppName:      "order-ui",
         RequirePermission: "order:admin",
+        // Reference a parent menu registered earlier by its label key
+        ParentLabelKey:    "nav.orders",
     }),
     gateway.WithGRPCHost("order-service:8080"),
     gateway.WithRESTPrefix("/api/order/v1"),
+    gateway.WithRESTHost("order-service:8081"),
     gateway.WithRegistryAddr("registry-service:8080"),
 )
 ```
@@ -336,8 +393,11 @@ gateway.AutoRegister("order-service",
 - Registry address: env `REGISTRY_SERVICE_GRPC_ADDR`, default `registry-service:8080`
 - gRPC host: env `<SERVICE_UPPER>_GRPC_HOST`, default `<service-name>:8080`
 - REST prefix: env `<SERVICE_UPPER>_REST_PREFIX`, default `/api/<base>/v1` (strips `-service`)
+- REST host: env `<SERVICE_UPPER>_REST_HOST`, default empty (the gateway falls back to `<service-name>:8081`)
 
 For `order-service`, the default REST prefix is `/api/order/v1`.
+
+**Nested menus**: declare a parent menu first, then set `ParentLabelKey` on child menus to the parent's `LabelKey`. `kit-go` resolves the parent's registry ID at registration time and stores it as `parent_id`. You can also pass a raw registry UUID in `ParentID` when you already know it.
 
 **Idempotency**: menu registration is upserted by `(application_id, label_key, route)`. Restarting a service updates existing menus instead of creating duplicates. The service lifecycle state machine sets menus and micro-apps `OFFLINE` when the service stops and back to `ONLINE` when it starts.
 
@@ -350,7 +410,13 @@ Create `config/service.yaml`:
 ```yaml
 service:
   name: order-service
+  # grpc_host is used for service-to-service gRPC calls.
   grpc_host: ${ORDER_SERVICE_GRPC_HOST:-order-service:8080}
+  # rest_host is the HTTP upstream used by the platform nginx gateway.
+  # Set it when the service runs on a non-standard port or outside the
+  # default Docker network (e.g. 192.168.70.28:8080). Leave empty to use
+  # the default <service-name>:8081.
+  rest_host: ${ORDER_SERVICE_REST_HOST:-}
   rest_prefix: /api/order/v1
   registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
 
@@ -382,12 +448,26 @@ permissions:
     description: Administer orders
 
 menus:
+  - label_key: nav.orders
+    icon: ShoppingCartOutlined
+    sort_order: 0
+    require_permission: order:read
+
   - label_key: nav.orders.list
     route: /order
     icon: ShoppingCartOutlined
     sort_order: 10
     micro_app_name: order-ui
     require_permission: order:read
+    parent_label_key: nav.orders
+
+  - label_key: nav.orders.settings
+    route: /order/settings
+    icon: SettingOutlined
+    sort_order: 20
+    micro_app_name: order-ui
+    require_permission: order:admin
+    parent_label_key: nav.orders
 ```
 
 Then load it in `main.go`:
@@ -407,6 +487,24 @@ Environment variable expansion supports `${VAR}` and `${VAR:-default}`. This let
 
 **Permissions**: the `permissions` section declares the RBAC permissions that this service exposes. On startup they are synced to `iam-service` so platform admins can compose roles in `registry-admin-ui`. Any `require_permission` referenced by menus or micro-apps must exist in the service's declared permissions or already in IAM.
 
+**Windows Docker Desktop network note**: Docker Desktop for Windows binds published ports to the host's `localhost` by default. If you register `rest_host` as the LAN IP of the host (e.g. `192.168.70.28:8080`), the nginx container may not be able to reach it. Either expose the port on `0.0.0.0` (`0.0.0.0:8080:8080`) or route through a host-side proxy that forwards from a container-reachable address.
+
+**Avoid duplicate registration**: do not run a manual registration script and `gateway.AutoRegister` at the same time for the same service. If duplicate or empty-name services appear in `registry-admin-ui`, delete them via the registry API and restart the service so it registers cleanly.
+
+**Verify registration**:
+
+```bash
+export TOKEN=$(curl -s -X POST http://localhost:8080/oauth/token \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=client_credentials&client_id=portal&client_secret=portal' | \
+  python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))")
+
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost/api/registry/v1/services | \
+  python3 -m json.tool
+```
+
+Check that the response contains the expected `restHost`, `restPrefix`, `microApps`, and `menus`.
+
 ### 4.5 Micro-App Routing Patterns
 
 The PlantX portal uses React Router with wildcard matching for micro-app routes, so both of the following patterns are supported.
@@ -414,6 +512,18 @@ The PlantX portal uses React Router with wildcard matching for micro-app routes,
 #### Pattern A: One micro-app handles a whole route prefix
 
 Register a single micro-app at `/novaai`. The portal will route `/novaai/*` to that micro-app, and its internal router handles sub-pages like `/novaai/embedding-models` and `/novaai/vector-stores`.
+
+**qiankun basename**: the micro-app receives its mount route in qiankun props (e.g. `props.route = '/novaai'`). Set the inner `BrowserRouter` `basename` to the same value so that sub-routes match and the micro-app does not unmount/remount when navigating between `/novaai/embedding-models` and `/novaai/vector-stores`:
+
+```tsx
+function App(props: { route?: string }) {
+  return (
+    <BrowserRouter basename={props.route || '/novaai'}>
+      <Routes>{/* ... */}</Routes>
+    </BrowserRouter>
+  );
+}
+```
 
 ```yaml
 micro_apps:
@@ -464,6 +574,18 @@ Routes are sorted by depth so more specific paths are matched first (`/novaai/em
 
 `registry-service` records the service's `rest_prefix` as a wildcard route (`{Path: svc.RestPrefix, Method: "*"}`). Individual REST paths are handled by each service's own grpc-gateway. The platform API gateway (nginx/apisix) uses registry data to route `/api/order/v1/...` to the backend.
 
+**Important**: nginx forwards the full path (`/api/order/v1/orders`) to the upstream. The service's grpc-gateway must register the same complete path. Do **not** strip `/api/order` inside the service and then register only `/v1/orders`; the gateway already sends the full path. If you are using a custom HTTP mux in front of grpc-gateway, route `/api/order/v1/*` to the grpc-gateway handler unchanged, for example:
+
+```go
+mux := http.NewServeMux()
+mux.Handle("/api/order/v1/", gatewayHandler) // gatewayHandler is the grpc-gateway mux
+```
+
+The gateway upstream is determined as follows:
+
+1. If the service registered a non-empty `rest_host`, use it as the upstream (e.g. `192.168.70.28:8080`).
+2. Otherwise fall back to `<service-name>:8081` for standard PlantX Docker deployments.
+
 ### 4.7 Declare Permissions
 
 In the proto file:
@@ -501,6 +623,20 @@ defer client.Close()
 
 apps, err := client.ListApplications(context.Background())
 ```
+
+### 4.9 ABAC Authorization
+
+`kit-go` can evaluate ABAC policies hosted in `iam-service` as a fallback when OPA or RBAC denies a request. Enable it by setting the `IAM_URL` environment variable (or passing `IAMURL` to the OPA authorizer). ABAC evaluation depends on JWT authentication first, so also configure `MAXKEY_JWKS_URL` (or equivalent JWT verification) before ABAC can be reached:
+
+```go
+authorizer := authzopa.New(authzopa.Options{
+    URL:          os.Getenv("OPA_URL"),
+    DecisionPath: os.Getenv("OPA_DECISION_PATH"),
+    IAMURL:       os.Getenv("IAM_URL"), // e.g. http://iam-service:8081
+})
+```
+
+The authorizer sends the requested permission and JWT claims to `iam-service`'s `EvaluatePolicy` endpoint. If a matching ABAC policy allows the action, the request is permitted. This lets platform admins write fine-grained rules (e.g. "users in the sales department can list items") without redeploying services.
 
 ## 5. Permission Naming
 
@@ -552,6 +688,13 @@ OPA_DECISION_PATH=v1/data/plantx/authz/allow
 
 # Registry
 REGISTRY_SERVICE_GRPC_ADDR=localhost:8080
+
+# Windows / external service example
+# When a service runs outside the Docker network, set its REST host to an
+# address reachable by the nginx container. On Windows Docker Desktop,
+# expose the port on 0.0.0.0 so it is reachable from the container network.
+# AGENT_SERVICE_REST_HOST=host.docker.internal:8080
+# AGENT_SERVICE_GRPC_HOST=host.docker.internal:8080
 ```
 
 Authentication and authorization are optional at runtime unless the corresponding environment variables are configured.
@@ -566,7 +709,16 @@ Authentication and authorization are optional at runtime unless the correspondin
 | Menu missing after service restart | Menus are upserted by `(application_id, label_key, route)`; verify the menu still has the same key/route and the service lifecycle workflow completed |
 | Duplicate menus after restart | Should not happen with menu upsert; check migration `008_menus_upsert` has been applied |
 | Permission denied | Verify proto authz action and IAM role assignment |
-| Route not proxied | Verify `registry-service` has the service's `rest_prefix` and nginx/apisix has synced routes |
+| Route not proxied / 502 from nginx | Verify `registry-service` has the service's `rest_prefix`; check that `rest_host` matches the service's real HTTP host:port (defaults to `<service-name>:8081`); confirm nginx-sync has reloaded routes |
+| Nested menu not shown | Verify the parent menu is declared first, `parent_label_key` matches the parent's `label_key`, and both are in the same application |
+| ABAC policy not enforced | Verify `IAM_URL` is set in the backend, the policy's permission/conditions match, and the user JWT contains the expected attributes |
+| PlantX nginx 502 / 连不上后端 | `rest_host` 必须能被 nginx 容器访问；Windows Docker Desktop 默认把 `ports: - "8080:8080"` 绑到宿主机 localhost，局域网 IP 无法直接访问，需改成 `0.0.0.0:8080:8080` 或宿主机代理 |
+| `/api/<service>/v1/...` 404 | 后端服务需要剥掉 `/api/<service>` 前缀再交给 grpc-gateway；不要在前缀和网关注册路径之间再拼一层 |
+| 前端请求 `/api/<service>/v1/v1/...` 404 | SDK 生成的接口路径本身已带 `/v1/...`，`basePath` 只给到 `/api/<service>` 即可，不要重复加 `/v1` |
+| 微应用加载后页面空白、子路由不渲染 | 检查 `BrowserRouter` 的 `basename` 是否与 qiankun 传入的 `props.route` 一致 |
+| 集合/模型详情页点不开 | 检查详情页组件是否硬编码了错误的 basePath |
+| 子菜单不显示 | 当前用户 JWT 中是否包含对应 `requirePermission` |
+| 注册出现 name 为空的重复服务 | 手动注册脚本和 `gateway.AutoRegister` 不要同时跑；重复服务可通过 registry API 删除后重启服务重新注册 |
 
 ## 10. Related Files
 

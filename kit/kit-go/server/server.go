@@ -76,6 +76,7 @@ type Options struct {
 	Readiness           func(ctx context.Context) error
 	GatewayRegistrar    GatewayRegistrar
 	AuthExcludedMethods []string
+	AuthzExcludedMethods []string
 }
 
 // Server hosts gRPC and HTTP endpoints along with gateway registration.
@@ -104,7 +105,7 @@ func New(opts Options) *Server {
 			metricsInterceptor(),
 			authInterceptor(opts.Authenticator, opts.AuthExcludedMethods, opts.Logger),
 			tenantInterceptor(opts.TenantResolver),
-			authzInterceptor(opts.Authorizer, opts.AuthExcludedMethods, opts.Logger),
+			authzInterceptor(opts.Authorizer, append(opts.AuthzExcludedMethods, opts.AuthExcludedMethods...), opts.Logger),
 		),
 	}
 	s := &Server{opts: opts, grpc: grpc.NewServer(grpcOpts...)}
@@ -133,6 +134,21 @@ func New(opts Options) *Server {
 
 // GRPC returns the underlying gRPC server.
 func (s *Server) GRPC() *grpc.Server { return s.grpc }
+
+// HandleHTTP registers an additional HTTP handler on the server's mux.
+// It must be called before Run; panics if called after the server has started.
+func (s *Server) HandleHTTP(pattern string, handler http.Handler) {
+	mux, ok := s.http.Handler.(*http.ServeMux)
+	if !ok {
+		panic("HandleHTTP must be called before RegisterGateway or Run")
+	}
+	mux.Handle(pattern, handler)
+}
+
+// HandleHTTPFunc registers an additional HTTP handler function on the server's mux.
+func (s *Server) HandleHTTPFunc(pattern string, handler http.HandlerFunc) {
+	s.HandleHTTP(pattern, handler)
+}
 
 // RegisterGateway wires the grpc-gateway reverse proxy into the HTTP server.
 func (s *Server) RegisterGateway(ctx context.Context, register func(ctx context.Context, mux *runtime.ServeMux, conn *grpc.ClientConn) error) error {

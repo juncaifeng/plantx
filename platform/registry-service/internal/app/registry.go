@@ -10,7 +10,7 @@ import (
 
 // Registry implements registry use cases.
 type Registry struct {
-	repo         domain.Repository
+	repo           domain.Repository
 	temporalClient client.Client
 }
 
@@ -85,8 +85,8 @@ func microAppNames(svc *domain.Service) []string {
 }
 
 // RegisterService registers a backend service.
-func (r *Registry) RegisterService(ctx context.Context, name, grpcHost, restPrefix, applicationID string) (*domain.Service, error) {
-	svc, err := r.repo.RegisterService(ctx, name, grpcHost, restPrefix, applicationID)
+func (r *Registry) RegisterService(ctx context.Context, name, grpcHost, restPrefix, restHost, applicationID string) (*domain.Service, error) {
+	svc, err := r.repo.RegisterService(ctx, name, grpcHost, restPrefix, restHost, applicationID)
 	if err != nil {
 		return nil, err
 	}
@@ -213,11 +213,15 @@ func (r *Registry) SyncRoutes(ctx context.Context) ([]*domain.ServiceRoute, erro
 
 	routes := make([]*domain.ServiceRoute, 0, len(services))
 	for _, svc := range services {
+		upstreamHost := svc.RestHost
+		if upstreamHost == "" {
+			upstreamHost = svc.Name + ":8081"
+		}
 		routes = append(routes, &domain.ServiceRoute{
 			ServiceID:    svc.ID,
 			Name:         svc.Name,
 			RestPrefix:   svc.RestPrefix,
-			UpstreamHost: svc.Name + ":8081",
+			UpstreamHost: upstreamHost,
 			Routes:       svc.Routes,
 			Policy:       svc.Policy,
 		})

@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package plantx.auth.v1;
+
+option go_package = "github.com/plantx/platform/auth-service/api";
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (RegisterResponse) {
+    option (google.api.http) = {
+      post: "/api/auth/v1/register"
+      body: "*"
+    };
+    // Public endpoint: identity provider validates credentials.
+  }
+
+  rpc Login(LoginRequest) returns (LoginResponse) {
+    option (google.api.http) = {
+      post: "/api/auth/v1/login"
+      body: "*"
+    };
+    // Public endpoint: identity provider validates credentials.
+  }
+
+  rpc ChangePassword(ChangePasswordRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/api/auth/v1/change-password"
+      body: "*"
+    };
+    // Authenticated endpoint: any logged-in user may change their password.
+  }
+}
+
+message User {
+  string id = 1 [json_name = "id"];
+  string username = 2 [json_name = "username"];
+  string tenant_id = 3 [json_name = "tenant_id"];
+  repeated string role_ids = 4 [json_name = "role_ids"];
+  string email = 5 [json_name = "email"];
+  string display_name = 6 [json_name = "display_name"];
+  string status = 7 [json_name = "status"];
+  string external_id = 8 [json_name = "external_id"];
+  string provider = 9 [json_name = "provider"];
+}
+
+message RegisterRequest {
+  string username = 1 [json_name = "username"];
+  string password = 2 [json_name = "password"];
+  string tenant_id = 3 [json_name = "tenant_id"];
+  string email = 4 [json_name = "email"];
+  string display_name = 5 [json_name = "display_name"];
+}
+
+message RegisterResponse {
+  User user = 1 [json_name = "user"];
+  string access_token = 2 [json_name = "access_token"];
+  int64 expires_in = 3 [json_name = "expires_in"];
+}
+
+message LoginRequest {
+  string username = 1 [json_name = "username"];
+  string password = 2 [json_name = "password"];
+}
+
+message LoginResponse {
+  string access_token = 1 [json_name = "access_token"];
+  int64 expires_in = 2 [json_name = "expires_in"];
+}
+
+message ChangePasswordRequest {
+  string old_password = 1 [json_name = "old_password"];
+  string new_password = 2 [json_name = "new_password"];
+}

@@ -62,3 +62,4 @@ export { useRegistryClient } from './useRegistryClient.js';
 export { useApplications, isApplicationActive, type UseApplicationsResult } from './useApplications.js';
 export { useMenus, type UseMenusOptions, type UseMenusResult } from './useMenus.js';
 export { useMicroApps, type UseMicroAppsOptions, type UseMicroAppsResult } from './useMicroApps.js';
+export { useSyncUser } from './useSyncUser.js';

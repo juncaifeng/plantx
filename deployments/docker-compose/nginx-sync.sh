@@ -6,20 +6,39 @@ MICRO_APPS_URL="${MICRO_APPS_URL:-http://registry-service:8081/api/registry/v1/m
 TOKEN_URL="${TOKEN_URL:-http://mock-auth:8080/oauth/token}"
 CLIENT_ID="${CLIENT_ID:-portal}"
 CLIENT_SECRET="${CLIENT_SECRET:-portal}"
+SERVICE_TOKEN="${SERVICE_TOKEN:-}"
+AUTH_SERVICE_URL="${AUTH_SERVICE_URL:-auth-service:8081}"
 SYNC_INTERVAL="${SYNC_INTERVAL:-30}"
 
 fetch_token() {
+  if [ -n "$SERVICE_TOKEN" ]; then
+    echo "$SERVICE_TOKEN"
+    return
+  fi
+  if [ -z "$TOKEN_URL" ]; then
+    echo ""
+    return
+  fi
   curl -s -X POST "$TOKEN_URL" \
     -H 'Content-Type: application/x-www-form-urlencoded' \
     -d "grant_type=client_credentials&client_id=$CLIENT_ID&client_secret=$CLIENT_SECRET" \
     | jq -r '.access_token // empty'
 }
 
+auth_header() {
+  TOKEN="$1"
+  if [ -n "$SERVICE_TOKEN" ]; then
+    echo "Authorization: Bearer $SERVICE_TOKEN"
+  else
+    echo "Authorization: Bearer $TOKEN"
+  fi
+}
+
 wait_for_registry() {
   for i in $(seq 1 60); do
     TOKEN=$(fetch_token)
     if [ -n "$TOKEN" ]; then
-      status=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$REGISTRY_SYNC_URL" || true)
+      status=$(curl -s -o /dev/null -w "%{http_code}" -H "$(auth_header "$TOKEN")" "$REGISTRY_SYNC_URL" || true)
       if [ "$status" = "200" ]; then
         return 0
       fi
@@ -39,8 +58,8 @@ render_conf() {
     routes_json='{"routes":[]}'
     micro_apps_json='{"microApps":[]}'
   else
-    routes_json=$(curl -s -H "Authorization: Bearer $TOKEN" "$REGISTRY_SYNC_URL" || echo '{"routes":[]}')
-    micro_apps_json=$(curl -s -H "Authorization: Bearer $TOKEN" "$MICRO_APPS_URL" || echo '{"microApps":[]}')
+    routes_json=$(curl -s -H "$(auth_header "$TOKEN")" "$REGISTRY_SYNC_URL" || echo '{"routes":[]}')
+    micro_apps_json=$(curl -s -H "$(auth_header "$TOKEN")" "$MICRO_APPS_URL" || echo '{"microApps":[]}')
   fi
 
   # Validate JSON shape; fallback on malformed responses
@@ -88,29 +107,31 @@ render_conf() {
   } > /etc/nginx/conf.d/micro-app-locations.conf
 
   # Static shared locations
-  cat > /etc/nginx/conf.d/static-locations.conf <<'EOF'
-    location /auth/ {
-        set $target mock-auth:8080;
-        proxy_pass http://$target$request_uri;
-        proxy_set_header Host $host;
+  cat > /etc/nginx/conf.d/static-locations.conf <<EOF
+    # JWKS endpoint for PlantX JWT verification (auth-service re-signed tokens)
+    location /.well-known/jwks.json {
+        set \$target ${AUTH_SERVICE_URL};
+        proxy_pass http://\$target\$request_uri;
+        proxy_set_header Host \$host;
     }
 
-    location /oauth/token {
-        set $target mock-auth:8080;
-        proxy_pass http://$target$request_uri;
-        proxy_set_header Host $host;
+    # Auth service HTTP endpoints (login, register, etc. that don't use /api/ prefix)
+    location /auth/ {
+        set \$target ${AUTH_SERVICE_URL};
+        proxy_pass http://\$target\$request_uri;
+        proxy_set_header Host \$host;
     }
 
     location /openapi/ {
-        set $target portal:80;
-        proxy_pass http://$target$request_uri;
-        proxy_set_header Host $host;
+        set \$target portal:80;
+        proxy_pass http://\$target\$request_uri;
+        proxy_set_header Host \$host;
     }
 
     location / {
-        set $target portal:80;
-        proxy_pass http://$target$request_uri;
-        proxy_set_header Host $host;
+        set \$target portal:80;
+        proxy_pass http://\$target\$request_uri;
+        proxy_set_header Host \$host;
     }
 EOF
 }

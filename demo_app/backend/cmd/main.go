@@ -14,6 +14,7 @@ import (
 	"github.com/plantx/kit/kit-go/auth"
 	authmaxkey "github.com/plantx/kit/kit-go/auth/maxkey"
 	"github.com/plantx/kit/kit-go/authz"
+	"github.com/plantx/kit/kit-go/authz/iamresolver"
 	authzopa "github.com/plantx/kit/kit-go/authz/opa"
 	"github.com/plantx/kit/kit-go/config/env"
 	"github.com/plantx/kit/kit-go/gateway"
@@ -53,9 +54,22 @@ func main() {
 	// plantx.kit.authz.action annotations defined in the proto file.
 	var authorizer authz.Authorizer
 	opaCfg := env.New("OPA")
+	iamCfg := env.New("IAM")
+	// Backfill permissions from IAM for tokens that don't embed them (MaxKey).
+	// Inactive unless IAM_SERVICE_TOKEN is set, so mock-auth (JWT carries perms)
+	// and any pre-MaxKey deployment are unaffected.
+	var resolver authz.PermissionResolver
+	if iamURL := iamCfg.GetString("url"); iamURL != "" && os.Getenv("IAM_SERVICE_TOKEN") != "" {
+		resolver = iamresolver.New(iamresolver.Options{
+			IAMURL:       iamURL,
+			ServiceToken: os.Getenv("IAM_SERVICE_TOKEN"),
+		}).Resolve
+	}
 	authorizer = authzopa.New(authzopa.Options{
-		URL:          opaCfg.GetString("url"),
-		DecisionPath: opaCfg.GetString("decision_path"),
+		URL:                opaCfg.GetString("url"),
+		DecisionPath:       opaCfg.GetString("decision_path"),
+		IAMURL:             iamCfg.GetString("url"),
+		PermissionResolver: resolver,
 	})
 
 	// Load gateway registration config from YAML. The path can be overridden via
