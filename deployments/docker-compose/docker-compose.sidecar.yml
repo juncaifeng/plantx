@@ -1,0 +1,36 @@
+version: '3.8'
+
+# ────────────────────────────────────────────────────────────────────
+# Sidecar 注册模式示例 (docker-compose.sidecar.yml)
+#
+# 使用方式：
+#   docker compose -f docker-compose.yml -f docker-compose.sidecar.yml up -d
+#
+# 此模式下，业务服务不再内嵌注册逻辑，由 plantx-registrar sidecar
+# 容器负责读取 service.yaml、等待业务服务健康、注册到 registry、
+# 心跳维持、优雅注销。
+# ────────────────────────────────────────────────────────────────────
+
+services:
+  plantx-registrar:
+    build:
+      context: ../..
+      dockerfile: tools/plantx-registrar/Dockerfile
+    command:
+      - --config=/etc/plantx/service.yaml
+      - --health-url=http://vector-model-service:8081/healthz
+      - --health-timeout=60s
+      - --heartbeat=30s
+    volumes:
+      - ../../services/vector-model-service/config/service.yaml:/etc/plantx/service.yaml:ro
+    environment:
+      REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
+      IAM_SERVICE_ADDR: iam-service:8081
+    depends_on:
+      registry-service:
+        condition: service_healthy
+      vector-model-service:
+        condition: service_started
+    networks:
+      - plantx
+    restart: unless-stopped

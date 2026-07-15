@@ -81,6 +81,7 @@ type Options struct {
 	DisableEventBus       bool
 	DisableTenantResolver bool
 	DisableAuth           bool
+	DisableRegistrar      bool
 
 	NewDB           func(dsn string) (db.DB, error)
 	NewEventBus     func(natsURL string) (event.Bus, error)
@@ -269,6 +270,12 @@ func MustStart(serviceName string, opts Options) {
 
 	tracingEnabled := cfg.GetBool("tracing_enabled")
 
+	var registrar server.GatewayRegistrar
+	disableRegistrar := opts.DisableRegistrar || os.Getenv("PLANTX_DISABLE_REGISTRAR") == "true"
+	if !disableRegistrar {
+		registrar = setup.Registrar
+	}
+
 	srv := server.New(server.Options{
 		ServiceName:          serviceName,
 		GRPCPort:             grpcPort,
@@ -283,7 +290,7 @@ func MustStart(serviceName string, opts Options) {
 		Readiness:            readiness,
 		AuthExcludedMethods:  authExcluded,
 		AuthzExcludedMethods: authzExcluded,
-		GatewayRegistrar:     setup.Registrar,
+		GatewayRegistrar:     registrar,
 		Tracing: server.TracingOptions{
 			Enabled:     tracingEnabled,
 			ServiceName: serviceName,
