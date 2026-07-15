@@ -36,3 +36,15 @@ sql:
         emit_prepared_queries: false
         emit_interface: true
         emit_exact_table_names: false
+  - schema: "services/vector-model-service/migrations"
+    queries: "services/vector-model-service/internal/infra/sqlc"
+    engine: "postgresql"
+    gen:
+      go:
+        package: "sqlc"
+        out: "services/vector-model-service/internal/infra/sqlc"
+        sql_package: "database/sql"
+        emit_json_tags: true
+        emit_prepared_queries: false
+        emit_interface: true
+        emit_exact_table_names: false

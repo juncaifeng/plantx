@@ -1,0 +1,52 @@
+service:
+  name: iam-service
+  grpc_host: ${IAM_SERVICE_GRPC_HOST:-iam-service:8080}
+  rest_host: ${IAM_SERVICE_REST_HOST:-iam-service:8081}
+  rest_prefix: /api/iam/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: platform
+  name: Platform
+  label_key: nav.admin
+
+infrastructure:
+  database:
+    enabled: true
+    driver: postgres
+    migrations_dir: ./migrations
+
+auth:
+  public_rpcs:
+    - /plantx.iam.v1.IAMService/CreatePermission
+  authz_excluded_rpcs:
+    - /plantx.iam.v1.IAMService/SyncUserFromJWT
+
+permissions:
+  - name: iam:read
+    resource: iam
+    operation: read
+    label_key: permission.iam.read
+    description: View IAM users, roles, and permissions
+  - name: iam:manage
+    resource: iam
+    operation: manage
+    label_key: permission.iam.manage
+    description: Manage IAM users, roles, and permissions
+
+micro_apps:
+  - name: iam-admin-ui
+    route: /admin/iam
+    bundle_url: /apps/iam-admin-ui/iam-admin-ui.js
+    menu_label_key: nav.iam
+    require_permission: iam:read
+
+menus:
+  - key: /admin/iam
+    label_key: nav.iam
+    icon: SafetyOutlined
+    sort_order: 30
+    route: /admin/iam
+    micro_app_name: iam-admin-ui
+    require_permission: iam:read

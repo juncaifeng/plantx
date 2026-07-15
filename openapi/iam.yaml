@@ -955,19 +955,19 @@ components:
                     type: string
                 username:
                     type: string
-                tenantId:
+                tenant_id:
                     type: string
-                roleIds:
+                role_ids:
                     type: array
                     items:
                         type: string
                 email:
                     type: string
-                displayName:
+                display_name:
                     type: string
                 status:
                     type: string
-                externalId:
+                external_id:
                     type: string
                 provider:
                     type: string

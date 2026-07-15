@@ -1,0 +1,34 @@
+# 临时集成测试 override：iam-service 走 local RBAC fallback（不依赖 opa），
+# 用 MaxKey introspection 验证 MaxKey 签发的 opaque token（非 JWT），
+# auth-service 切 MaxKey IdP（password grant），完整 MaxKey 登录链路。
+# 仅用于本地认证链路集成验证，勿用于部署。
+services:
+  iam-service:
+    environment:
+      OPA_URL: ""
+      MAXKEY_INTROSPECTION_URL: http://maxkey:9527/sign/authz/oauth/v20/introspect
+      MAXKEY_INTROSPECTION_CLIENT_ID: 822177968448077824
+      MAXKEY_INTROSPECTION_CLIENT_SECRET: plantx-secret
+      IAM_SERVICE_TOKEN: plantx-svc-token
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-auth:
+        condition: service_started
+  auth-service:
+    environment:
+      AUTH_IDP_PROVIDER: maxkey
+      AUTH_MAXKEY_URL: http://maxkey:9527
+      AUTH_MAXKEY_CLIENT_ID: 822177968448077824
+      AUTH_MAXKEY_CLIENT_SECRET: plantx-secret
+      MAXKEY_INTROSPECTION_URL: http://maxkey:9527/sign/authz/oauth/v20/introspect
+      MAXKEY_INTROSPECTION_CLIENT_ID: 822177968448077824
+      MAXKEY_INTROSPECTION_CLIENT_SECRET: plantx-secret
+      AUTH_IAM_URL: http://iam-service:8081
+      IAM_SERVICE_TOKEN: plantx-svc-token
+      JWT_SIGNING_KEY_PATH: /mock-key/mock-auth-key.pem
+      JWT_SIGNING_KID: yORmlG6AXM1Wikld
+      JWT_ISSUER: http://mock-auth:8080
+      JWT_AUDIENCE: plantx-portal
+    volumes:
+    - mock_auth_data:/mock-key:ro

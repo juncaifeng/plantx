@@ -22,6 +22,7 @@ rmdir -p plantx/kit 2>/dev/null || true
 echo "==> Ensuring sqlc output directories exist"
 mkdir -p \
   services/order/internal/infra/sqlc \
+  services/vector-model-service/internal/infra/sqlc \
   platform/registry-service/internal/infra/sqlc \
   platform/iam-service/internal/infra/sqlc
 
@@ -48,6 +49,10 @@ fi
 if [ -d "test-service/api" ]; then
   mkdir -p services/test-service/api
   mv test-service/api/*.pb.go test-service/api/*.pb.gw.go services/test-service/api/ 2>/dev/null || true
+fi
+if [ -d "vector-model-service/api" ]; then
+  mkdir -p services/vector-model-service/api
+  mv vector-model-service/api/*.pb.go vector-model-service/api/*.pb.gw.go services/vector-model-service/api/ 2>/dev/null || true
 fi
 
 echo "==> Generating demo app proto code"
@@ -79,6 +84,7 @@ mv openapi/registry-service/api/registry.openapi.yaml openapi/registry.yaml 2>/d
 mv openapi/tenant-service/api/tenant.openapi.yaml openapi/tenant.yaml 2>/dev/null || true
 mv openapi/order/api/order.openapi.yaml openapi/order.yaml 2>/dev/null || true
 mv openapi/test-service/api/test.openapi.yaml openapi/test.yaml 2>/dev/null || true
+mv openapi/vector-model-service/api/vector_model.openapi.yaml openapi/vector-model.yaml 2>/dev/null || true
 
 # Remove leftover generated files (shared proto specs and merged output)
 rm -f openapi/openapi.yaml
@@ -86,7 +92,7 @@ find openapi -mindepth 2 -type f -delete
 find openapi -mindepth 1 -type d -empty -delete
 
 # Clean stray source-relative output at repo root (buf may create top-level dirs)
-for d in audit-service auth-service gateway-service iam-service registry-service tenant-service order test-service google plantx; do
+for d in audit-service auth-service gateway-service iam-service registry-service tenant-service order test-service vector-model-service google plantx; do
   rm -rf "$d"
 done
 

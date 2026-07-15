@@ -1,0 +1,123 @@
+# MaxKey 接入 override —— 把认证从 mock-auth 切到 MaxKey（Token Exchange 模式）。
+#
+# 架构：
+#   1. 前端 /api/auth/v1/login → auth-service 用 password grant 向 MaxKey 换取 opaque token
+#   2. auth-service 调用 MaxKey introspection 验证 token，获取用户信息
+#   3. auth-service 从 IAM 查询用户角色/权限
+#   4. auth-service 用自己的 RSA 私钥签发 PlantX JWT（包含 sub/tenant_id/roles/permissions）
+#   5. 前端后续请求携带 PlantX JWT → 所有后端服务用 auth-service 的 JWKS 验证
+#
+# 用法：
+#   1) bash scripts/fetch-maxkey-sql.sh
+#   2) docker compose --profile maxkey up -d maxkey-mysql maxkey maxkey-mgt \
+#          maxkey-frontend maxkey-mgt-frontend maxkey-nginx
+#   3) 在 MaxKey 管理后台 (http://localhost:8088/maxkey-mgt/) 完成：
+#        - 默认账号 admin/maxkey
+#        - 注册 OAuth 客户端：portal（password grant）用于登录
+#        - 在 MaxKey 中创建用户（或配置 LDAP/AD 对接）
+#   4) 启用完整栈：
+#        MAXKEY_PORTAL_CLIENT_SECRET=... MAXKEY_ADMIN_PASSWORD=... \
+#        docker compose --profile maxkey -f docker-compose.yml -f docker-compose.maxkey.yml up -d
+
+services:
+  registry-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  iam-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  order-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  test-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  tenant-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  gateway-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  audit-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+  demo-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+    depends_on:
+      auth-service:
+        condition: service_started
+
+  auth-service:
+    environment:
+      MAXKEY_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+      MAXKEY_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+      AUTH_IDP_PROVIDER: maxkey
+      AUTH_MAXKEY_URL: http://maxkey-nginx
+      AUTH_MAXKEY_CLIENT_ID: ${MAXKEY_PORTAL_CLIENT_ID:-portal}
+      AUTH_MAXKEY_CLIENT_SECRET: ${MAXKEY_PORTAL_CLIENT_SECRET:-portal}
+      AUTH_MAXKEY_ADMIN_USERNAME: ${MAXKEY_ADMIN_USERNAME:-admin}
+      AUTH_MAXKEY_ADMIN_PASSWORD: ${MAXKEY_ADMIN_PASSWORD:-maxkey}
+      MAXKEY_INTROSPECTION_URL: http://maxkey-nginx/sign/authz/oauth/v20/introspect
+      MAXKEY_INTROSPECTION_CLIENT_ID: ${MAXKEY_PORTAL_CLIENT_ID:-portal}
+      MAXKEY_INTROSPECTION_CLIENT_SECRET: ${MAXKEY_PORTAL_CLIENT_SECRET:-portal}
+      JWT_SIGNING_KEY_PATH: /secrets/jwt-private.pem
+      JWT_SIGNING_KID: ${JWT_SIGNING_KID:-}
+      JWT_ISSUER: ${JWT_ISSUER:-http://auth-service}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-plantx-portal}
+      AUTH_IAM_URL: http://iam-service:8081
+      IAM_SERVICE_TOKEN: ${PLANTX_SERVICE_TOKEN:-plantx-service-token}
+      AUTH_IAM_SERVICE_GRPC_ADDR: iam-service:8080
+    volumes:
+      - ./auth/secrets:/secrets:ro
+    depends_on:
+      iam-service:
+        condition: service_started
+      maxkey:
+        condition: service_healthy
+      maxkey-mgt:
+        condition: service_healthy
+
+  gateway:
+    environment:
+      TOKEN_URL: ""
+      SERVICE_TOKEN: ${PLANTX_SERVICE_TOKEN:-plantx-service-token}
+      REGISTRY_URL: http://registry-service:8081

@@ -9,6 +9,7 @@ import (
 
 	"github.com/plantx/kit/kit-go/auth"
 	"github.com/plantx/platform/auth-service/internal/infra/idp"
+	"github.com/plantx/platform/auth-service/internal/infra/jwt"
 	iamapi "github.com/plantx/platform/iam-service/api"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -21,6 +22,11 @@ import (
 type AuthService struct {
 	idp           idp.Client
 	authenticator auth.Authenticator
+	// introspection verifies the IdP opaque token at login so its subject can be
+	// re-issued as a plantx-internal JWT. Nil in mock-auth (JWT) mode.
+	introspection auth.Authenticator
+	resolver      func(context.Context, auth.UserInfo) ([]string, error)
+	signer        *jwt.Signer
 	iam           iamapi.IAMServiceClient
 	iamConn       *grpc.ClientConn
 	registered    map[string]struct{}
@@ -28,7 +34,9 @@ type AuthService struct {
 }
 
 // NewAuthService creates an AuthService connected to IAM at iamAddr.
-func NewAuthService(idpClient idp.Client, authenticator auth.Authenticator, iamAddr string) (*AuthService, error) {
+// introspection + resolver + signer are optional; when all three are set,
+// Login converts the IdP opaque token into a plantx-internal JWT.
+func NewAuthService(idpClient idp.Client, authenticator auth.Authenticator, introspection auth.Authenticator, resolver func(context.Context, auth.UserInfo) ([]string, error), signer *jwt.Signer, iamAddr string) (*AuthService, error) {
 	conn, err := grpc.NewClient(iamAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, fmt.Errorf("dial iam-service %s: %w", iamAddr, err)
@@ -36,6 +44,9 @@ func NewAuthService(idpClient idp.Client, authenticator auth.Authenticator, iamA
 	return &AuthService{
 		idp:           idpClient,
 		authenticator: authenticator,
+		introspection: introspection,
+		resolver:      resolver,
+		signer:        signer,
 		iam:           iamapi.NewIAMServiceClient(conn),
 		iamConn:       conn,
 		registered:    make(map[string]struct{}),
@@ -119,6 +130,27 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (*id
 		return nil, status.Errorf(codes.Internal, "failed to sync user to IAM: %v", err)
 	}
 
+	// Convert the IdP opaque token into a plantx-internal JWT so portal and
+	// services can read identity/permissions from JWT claims. No-op when
+	// introspection+signer are not configured (mock-auth JWT path returns the
+	// IdP token directly).
+	if s.signer != nil && s.introspection != nil {
+		if user, err := s.introspection.Authenticate(ctx, token.AccessToken); err == nil {
+			var perms []string
+			if s.resolver != nil {
+				perms, _ = s.resolver(ctx, *user)
+			}
+			// Promote to admin role when the user holds the wildcard permission,
+			// so portal's isAdmin check (roles.includes('admin')) shows all menus.
+			if containsString(perms, "*:*") && !containsString(user.Roles, "admin") {
+				user.Roles = append(user.Roles, "admin")
+			}
+			if jwtStr, err := s.signer.Sign(*user, perms, token.ExpiresIn); err == nil {
+				return &idp.TokenResponse{AccessToken: jwtStr, TokenType: "Bearer", ExpiresIn: token.ExpiresIn}, nil
+			}
+		}
+	}
+
 	return token, nil
 }
 
@@ -174,4 +206,13 @@ func (s *AuthService) syncUserToIAM(ctx context.Context, accessToken string) (*i
 		return nil, err
 	}
 	return resp, nil
+}
+
+func containsString(list []string, v string) bool {
+	for _, s := range list {
+		if s == v {
+			return true
+		}
+	}
+	return false
 }

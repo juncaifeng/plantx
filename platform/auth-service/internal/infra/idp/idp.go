@@ -115,6 +115,12 @@ type MaxKeyConfig struct {
 	ClientSecret  string
 	AdminUsername string
 	AdminPassword string
+	// TokenPath overrides the OAuth token endpoint. Defaults to MaxKey's
+	// "/sign/authz/oauth/v20/token"; other MaxKey versions/deployments differ.
+	TokenPath string
+	// ScimUsersPath overrides the SCIM users endpoint used for account
+	// lifecycle. Defaults to "/api/idm/Users".
+	ScimUsersPath string
 	HTTPTimeout   time.Duration
 }
 
@@ -129,6 +135,12 @@ type MaxKeyClient struct {
 func NewMaxKeyClient(cfg MaxKeyConfig) *MaxKeyClient {
 	if cfg.HTTPTimeout == 0 {
 		cfg.HTTPTimeout = 10 * time.Second
+	}
+	if cfg.TokenPath == "" {
+		cfg.TokenPath = "/sign/authz/oauth/v20/token"
+	}
+	if cfg.ScimUsersPath == "" {
+		cfg.ScimUsersPath = "/api/idm/Users"
 	}
 	return &MaxKeyClient{
 		cfg:    cfg,
@@ -207,12 +219,17 @@ func (c *MaxKeyClient) CreateUser(ctx context.Context, username, password, email
 	}
 
 	payload := map[string]any{
+		"schemas":     []string{"urn:ietf:params:scim:schemas:core:2.0:User"},
 		"userName":    username,
 		"password":    password,
 		"displayName": displayName,
 		"emails":      emails,
 		"active":      true,
 		"externalId":  username,
+		"name": map[string]any{
+			"givenName":  username,
+			"familyName": "",
+		},
 	}
 	if tenantID != "" {
 		payload["tenantId"] = tenantID
@@ -291,15 +308,15 @@ func (c *MaxKeyClient) ChangePassword(ctx context.Context, username, oldPassword
 }
 
 func (c *MaxKeyClient) tokenURL() string {
-	return strings.TrimRight(c.cfg.BaseURL, "/") + "/sign/authz/oauth/v20/token"
+	return strings.TrimRight(c.cfg.BaseURL, "/") + c.cfg.TokenPath
 }
 
 func (c *MaxKeyClient) scimUsersURL() string {
-	return strings.TrimRight(c.cfg.BaseURL, "/") + "/api/idm/Users"
+	return strings.TrimRight(c.cfg.BaseURL, "/") + c.cfg.ScimUsersPath
 }
 
 func (c *MaxKeyClient) scimUserURL(id string) string {
-	return strings.TrimRight(c.cfg.BaseURL, "/") + "/api/idm/Users/" + id
+	return strings.TrimRight(c.cfg.BaseURL, "/") + c.cfg.ScimUsersPath + "/" + id
 }
 
 func (c *MaxKeyClient) adminToken(ctx context.Context) (string, error) {

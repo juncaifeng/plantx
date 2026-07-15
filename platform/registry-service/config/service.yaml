@@ -1,0 +1,117 @@
+service:
+  name: registry-service
+  grpc_host: ${REGISTRY_SERVICE_GRPC_HOST:-registry-service:8080}
+  rest_host: ${REGISTRY_SERVICE_REST_HOST:-registry-service:8081}
+  rest_prefix: /api/registry/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: platform
+  name: Platform
+  label_key: nav.admin
+
+infrastructure:
+  database:
+    enabled: true
+    driver: postgres
+    migrations_dir: ./migrations
+
+auth:
+  public_rpcs:
+    - /plantx.registry.v1.RegistryService/RegisterService
+    - /plantx.registry.v1.RegistryService/DeregisterService
+    - /plantx.registry.v1.RegistryService/UpdateServiceStatus
+    - /plantx.registry.v1.RegistryService/GetService
+    - /plantx.registry.v1.RegistryService/ListServices
+    - /plantx.registry.v1.RegistryService/RegisterMicroApp
+    - /plantx.registry.v1.RegistryService/ListMicroApps
+    - /plantx.registry.v1.RegistryService/UpdateMicroApp
+    - /plantx.registry.v1.RegistryService/DeleteMicroApp
+    - /plantx.registry.v1.RegistryService/CreateMenu
+    - /plantx.registry.v1.RegistryService/ListMenus
+    - /plantx.registry.v1.RegistryService/UpdateMenu
+    - /plantx.registry.v1.RegistryService/DeleteMenu
+    - /plantx.registry.v1.RegistryService/ReorderMenus
+    - /plantx.registry.v1.RegistryService/SyncRoutes
+    - /plantx.registry.v1.RegistryService/GetRoutePolicy
+    - /plantx.registry.v1.RegistryService/RegisterApplication
+    - /plantx.registry.v1.RegistryService/ListApplications
+    - /plantx.registry.v1.RegistryService/GetApplication
+    - /plantx.registry.v1.RegistryService/UpdateApplication
+    - /plantx.registry.v1.RegistryService/DeleteApplication
+    - /plantx.registry.v1.RegistryService/GetApplicationMenus
+    - /plantx.registry.v1.RegistryService/GetApplicationMicroApps
+
+permissions:
+  - name: registry:read
+    resource: registry
+    operation: read
+    label_key: permission.registry.read
+    description: View registry configuration (services, apps, routes)
+  - name: registry:manage
+    resource: registry
+    operation: manage
+    label_key: permission.registry.manage
+    description: Manage registry configuration
+
+micro_apps:
+  - name: registry-admin-ui
+    route: /admin/registry
+    bundle_url: /apps/registry-admin-ui/registry-admin-ui.js
+    require_permission: registry:read
+  - name: api-explorer-ui
+    route: /admin/api-explorer
+    bundle_url: /apps/api-explorer-ui/api-explorer-ui.js
+    menu_label_key: nav.apiExplorer
+    require_permission: registry:read
+
+menus:
+  - key: /admin/registry
+    label_key: nav.registry
+    icon: AppstoreOutlined
+    sort_order: 10
+    require_permission: registry:read
+    children:
+      - label_key: nav.registry.applications
+        route: /admin/registry/applications
+        icon: AppstoreOutlined
+        sort_order: 10
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.menus
+        route: /admin/registry/menus
+        icon: MenuOutlined
+        sort_order: 20
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.routes
+        route: /admin/registry/routes
+        icon: ToolOutlined
+        sort_order: 30
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.permissions
+        route: /admin/registry/permissions
+        icon: SafetyOutlined
+        sort_order: 40
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.attributes
+        route: /admin/registry/attributes
+        icon: TagOutlined
+        sort_order: 50
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.conditions
+        route: /admin/registry/conditions
+        icon: FilterOutlined
+        sort_order: 60
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read
+      - label_key: nav.registry.policies
+        route: /admin/registry/policies
+        icon: FileProtectOutlined
+        sort_order: 70
+        micro_app_name: registry-admin-ui
+        require_permission: registry:read

@@ -85,9 +85,13 @@ func (h *Handler) SyncUserFromJWT(ctx context.Context, req *api.SyncUserFromJWTR
 		return nil, status.Errorf(codes.Unauthenticated, "failed to read caller from context: %v", err)
 	}
 
+	// Provider: prefer explicit request, then JWT `iss` claim, else "unknown".
 	provider := req.GetProvider()
 	if provider == "" {
-		provider = "maxkey"
+		provider = u.Claims["iss"]
+	}
+	if provider == "" {
+		provider = "unknown"
 	}
 
 	externalID := u.ID
@@ -100,11 +104,51 @@ func (h *Handler) SyncUserFromJWT(ctx context.Context, req *api.SyncUserFromJWTR
 		username = u.ID
 	}
 
-	du, err := h.app.UpsertUserFromJWT(ctx, username, u.TenantID, u.Roles, u.Email, u.DisplayName, externalID, provider)
+	// JWT roles may carry role names (e.g. mock-auth, MaxKey) while iam stores
+	// role IDs on the user record. Map names→IDs to stay consistent with the
+	// CreateUser path; values that are already IDs pass through unchanged.
+	roleIDs, err := h.resolveRoleIDs(ctx, u.Roles)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "resolve roles: %v", err)
+	}
+
+	du, err := h.app.UpsertUserFromJWT(ctx, username, u.TenantID, roleIDs, u.Email, u.DisplayName, externalID, provider)
 	if err != nil {
 		return nil, err
 	}
 	return toProtoUser(du), nil
+}
+
+// resolveRoleIDs maps JWT role names to iam role IDs. Values that already exist
+// as role IDs are kept as-is; unknown values are preserved (not silently
+// dropped) so misconfigurations stay visible.
+func (h *Handler) resolveRoleIDs(ctx context.Context, roles []string) ([]string, error) {
+	if len(roles) == 0 {
+		return []string{}, nil
+	}
+	list, err := h.app.ListRoles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byName := make(map[string]string, len(list))
+	idSet := make(map[string]struct{}, len(list))
+	for _, r := range list {
+		byName[r.Name] = r.ID
+		idSet[r.ID] = struct{}{}
+	}
+	out := make([]string, 0, len(roles))
+	for _, role := range roles {
+		if _, ok := idSet[role]; ok {
+			out = append(out, role)
+			continue
+		}
+		if id, ok := byName[role]; ok {
+			out = append(out, id)
+			continue
+		}
+		out = append(out, role)
+	}
+	return out, nil
 }
 
 // ListRoles handles listing roles.

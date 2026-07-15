@@ -34,7 +34,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE')
 ON CONFLICT (username)
 DO UPDATE SET
     tenant_id = EXCLUDED.tenant_id,
-    role_ids = EXCLUDED.role_ids,
+    role_ids = COALESCE(NULLIF(EXCLUDED.role_ids, '{}'), users.role_ids),
     email = EXCLUDED.email,
     display_name = EXCLUDED.display_name,
     external_id = EXCLUDED.external_id,

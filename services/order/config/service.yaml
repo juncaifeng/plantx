@@ -1,0 +1,71 @@
+service:
+  name: order-service
+  grpc_host: ${ORDER_SERVICE_GRPC_HOST:-order-service:8080}
+  rest_host: ${ORDER_SERVICE_REST_HOST:-order-service:8081}
+  rest_prefix: /api/order/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: order
+  name: Order
+  label_key: nav.orders
+  icon: ShoppingCartOutlined
+  sort_order: 10
+
+infrastructure:
+  database:
+    enabled: true
+    driver: postgres
+    migrations_dir: ./migrations
+  event_bus:
+    enabled: true
+    driver: nats
+
+permissions:
+  - name: order:create
+    resource: order
+    operation: create
+    label_key: permission.order.create
+    description: Create orders
+  - name: order:read
+    resource: order
+    operation: read
+    label_key: permission.order.read
+    description: View order details
+  - name: order:list
+    resource: order
+    operation: list
+    label_key: permission.order.list
+    description: List orders
+  - name: order:update
+    resource: order
+    operation: update
+    label_key: permission.order.update
+    description: Update orders
+  - name: order:cancel
+    resource: order
+    operation: cancel
+    label_key: permission.order.cancel
+    description: Cancel orders
+
+default_roles:
+  - name: order_viewer
+    label_key: role.order_viewer
+    description: Can view and list orders
+    permissions: [order:read, order:list]
+  - name: order_manager
+    label_key: role.order_manager
+    description: Can manage all orders
+    permissions: [order:create, order:read, order:list, order:update, order:cancel]
+
+micro_apps:
+  - name: order-ui
+    route: /order
+    bundle_url: /apps/order-ui/order-ui.js
+    menu_label_key: nav.orders
+    require_permission: order:read
+
+rpc_permissions:
+  - rpc: CancelOrder
+    permission: order:cancel

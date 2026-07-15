@@ -22,6 +22,10 @@ type Options struct {
 	// IAMURL is the base URL of the IAM service HTTP gateway. When OPA is not
 	// configured, the authorizer can evaluate ABAC policies via IAM.
 	IAMURL string
+	// PermissionResolver optionally backfills permissions at decision time for
+	// tokens that do not embed them (MaxKey path). When nil, only
+	// User.Permissions carried in the JWT is used.
+	PermissionResolver authz.PermissionResolver
 }
 
 // Authorizer requests policy decisions from OPA.
@@ -67,6 +71,17 @@ type abacEvaluateResponse struct {
 
 // Authorize asks OPA whether the action is allowed.
 func (a *Authorizer) Authorize(ctx context.Context, req authz.Request) (authz.Decision, error) {
+	// Backfill permissions for tokens that do not embed them (MaxKey path).
+	// Failing closed on resolver errors keeps a deny as a deny (403), never a 500.
+	if len(req.User.Permissions) == 0 && a.opts.PermissionResolver != nil {
+		perms, err := a.opts.PermissionResolver(ctx, req.User)
+		if err != nil {
+			return authz.Decision{Allowed: false, Reason: "permission resolve failed: " + err.Error()}, nil
+		}
+		if perms != nil {
+			req.User.Permissions = perms
+		}
+	}
 	var rbacAllowed bool
 	var rbacReason string
 	if a.opts.URL == "" {
@@ -83,13 +98,14 @@ func (a *Authorizer) Authorize(ctx context.Context, req authz.Request) (authz.De
 	if rbacAllowed {
 		return authz.Decision{Allowed: true, Reason: rbacReason}, nil
 	}
-	// RBAC denied; try ABAC via IAM if configured.
+	// RBAC denied; try ABAC via IAM if configured. ABAC is an override path —
+	// if the IAM evaluate call itself fails (network, auth, decode) we must
+	// NOT escalate that into a request error, which would turn a legitimate
+	// deny into a 500. Fall back to the RBAC deny decision instead. (ABAC
+	// fully taking effect still requires IAM to accept the internal call,
+	// e.g. via a service token — tracked separately.)
 	if a.opts.IAMURL != "" {
-		abacDecision, err := a.evaluateABAC(ctx, req)
-		if err != nil {
-			return authz.Decision{}, err
-		}
-		if abacDecision.Allowed {
+		if abacDecision, err := a.evaluateABAC(ctx, req); err == nil && abacDecision.Allowed {
 			return abacDecision, nil
 		}
 	}

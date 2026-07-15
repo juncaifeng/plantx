@@ -17,4 +17,5 @@ use (
 	./platform/tenant-service
 	./services/order
 	./services/test-service
+	./services/vector-model-service
 )

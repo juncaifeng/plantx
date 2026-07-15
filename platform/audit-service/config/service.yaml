@@ -1,0 +1,31 @@
+service:
+  name: audit-service
+  grpc_host: ${AUDIT_SERVICE_GRPC_HOST:-audit-service:8080}
+  rest_host: ${AUDIT_SERVICE_REST_HOST:-audit-service:8081}
+  rest_prefix: /api/audit/v1
+  registry_addr: ${REGISTRY_SERVICE_GRPC_ADDR:-registry-service:8080}
+  iam_addr: ${IAM_SERVICE_ADDR:-iam-service:8081}
+
+application:
+  key: platform
+  name: Platform
+  label_key: nav.admin
+
+infrastructure:
+  event_bus:
+    enabled: true
+    driver: nats
+
+permissions:
+  - name: audit:read
+    resource: audit
+    operation: read
+    label_key: permission.audit.read
+    description: View audit logs
+
+micro_apps:
+  - name: audit-admin-ui
+    route: /admin/audit
+    bundle_url: /apps/audit-admin-ui/audit-admin-ui.js
+    menu_label_key: nav.audit
+    require_permission: audit:read
