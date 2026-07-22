@@ -1,0 +1,31 @@
+# Local MaxKey override — sets env vars for auth-service to use real MaxKey
+services:
+  auth-service:
+    environment:
+      AUTH_IDP_PROVIDER: mock
+      AUTH_MAXKEY_URL: http://maxkey-nginx
+      AUTH_MAXKEY_CLIENT_ID: 870844921361172463
+      AUTH_MAXKEY_CLIENT_SECRET: plantx123
+      AUTH_MAXKEY_ADMIN_USERNAME: admin
+      AUTH_MAXKEY_ADMIN_PASSWORD: maxkey
+      MAXKEY_INTROSPECTION_URL: http://maxkey-nginx/sign/authz/oauth/v20/introspect
+      MAXKEY_INTROSPECTION_CLIENT_ID: 870844921361172463
+      MAXKEY_INTROSPECTION_CLIENT_SECRET: plantx123
+      JWT_SIGNING_KEY_PATH: /secrets/jwt-private.pem
+      JWT_ISSUER: http://auth-service
+      JWT_AUDIENCE: plantx-portal
+      AUTH_IAM_URL: http://iam-service:8081
+      IAM_SERVICE_TOKEN: internal-service-token
+      AUTH_IAM_SERVICE_GRPC_ADDR: iam-service:8080
+    volumes:
+      - ../../deployments/docker-compose/auth/secrets:/secrets:ro
+
+  registry-service:
+    environment:
+      MAXKEY_ISSUER: http://auth-service
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json
+
+  iam-service:
+    environment:
+      MAXKEY_ISSUER: http://auth-service
+      MAXKEY_JWKS_URL: http://auth-service:8081/.well-known/jwks.json

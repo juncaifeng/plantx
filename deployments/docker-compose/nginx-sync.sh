@@ -122,6 +122,14 @@ render_conf() {
         proxy_set_header Host \$host;
     }
 
+    # Auth service API endpoints
+    location /api/auth/ {
+        set \$target ${AUTH_SERVICE_URL};
+        proxy_pass http://\$target\$request_uri;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+    }
+
     location /openapi/ {
         set \$target portal:80;
         proxy_pass http://\$target\$request_uri;

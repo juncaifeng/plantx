@@ -1,31 +1,43 @@
 version: '3.8'
 
 # ────────────────────────────────────────────────────────────────────
-# Sidecar 注册模式示例 (docker-compose.sidecar.yml)
+# Sidecar 注册模式 - vector-model-service 演示
 #
 # 使用方式：
-#   docker compose -f docker-compose.yml -f docker-compose.sidecar.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.sidecar.yml up -d --build
 #
-# 此模式下，业务服务不再内嵌注册逻辑，由 plantx-registrar sidecar
-# 容器负责读取 service.yaml、等待业务服务健康、注册到 registry、
-# 心跳维持、优雅注销。
+# 效果：
+#   - vector-model-service 禁用内嵌注册（PLANTX_DISABLE_REGISTRAR=true）
+#   - plantx-registrar sidecar 容器负责注册、心跳、注销
+#   - sidecar 等待 vector-model-service 健康后才开始注册
 # ────────────────────────────────────────────────────────────────────
 
 services:
+  registry-service:
+    volumes:
+      - ../../platform/registry-service/config/service.yaml:/root/config/service.yaml:ro
+    environment:
+      CONFIG_PATH: /root/config/service.yaml
+
+  vector-model-service:
+    environment:
+      PLANTX_DISABLE_REGISTRAR: "true"
+
   plantx-registrar:
     build:
       context: ../..
       dockerfile: tools/plantx-registrar/Dockerfile
     command:
       - --config=/etc/plantx/service.yaml
-      - --health-url=http://vector-model-service:8081/healthz
-      - --health-timeout=60s
+      - --health-url=http://vector-model-service:8081/ready
+      - --health-timeout=90s
       - --heartbeat=30s
     volumes:
       - ../../services/vector-model-service/config/service.yaml:/etc/plantx/service.yaml:ro
     environment:
       REGISTRY_SERVICE_GRPC_ADDR: registry-service:8080
       IAM_SERVICE_ADDR: iam-service:8081
+      IAM_SERVICE_TOKEN: ${IAM_SERVICE_TOKEN:-internal-service-token}
     depends_on:
       registry-service:
         condition: service_healthy
