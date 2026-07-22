@@ -112,6 +112,29 @@ type InfrastructureConfig struct {
 	EventBus EventBusConfig `yaml:"event_bus"`
 }
 
+// BackstageLinkConfig describes a link in Backstage entity metadata.
+type BackstageLinkConfig struct {
+	URL   string `yaml:"url"`
+	Title string `yaml:"title"`
+	Icon  string `yaml:"icon"`
+}
+
+// BackstageConfig describes optional Backstage catalog metadata for this service.
+// Fields here supplement (override) what can be auto-derived from the service config.
+// Only organizational/operational metadata is configured here; API specs, dependency
+// relationships, and component types are auto-derived from proto/infrastructure/runtime.
+type BackstageConfig struct {
+	Namespace   string                `yaml:"namespace"`
+	Lifecycle   string                `yaml:"lifecycle"`
+	Owner       string                `yaml:"owner"`
+	System      string                `yaml:"system"`
+	Tags        []string              `yaml:"tags"`
+	Links       []BackstageLinkConfig `yaml:"links"`
+	Description string                `yaml:"description"`
+	Annotations map[string]string     `yaml:"annotations"`
+	Labels      map[string]string     `yaml:"labels"`
+}
+
 // AuthConfig describes authentication-related settings.
 type AuthConfig struct {
 	// PublicRPCs lists gRPC full method names that skip authentication
@@ -146,15 +169,16 @@ type RPCPermission struct {
 
 // Config is the top-level YAML configuration for a PlantX service.
 type Config struct {
-	Service        ServiceConfig       `yaml:"service"`
-	Application    ApplicationConfig   `yaml:"application"`
+	Service        ServiceConfig        `yaml:"service"`
+	Application    ApplicationConfig    `yaml:"application"`
 	Infrastructure InfrastructureConfig `yaml:"infrastructure"`
-	Auth           AuthConfig          `yaml:"auth"`
-	MicroApps      []MicroAppConfig    `yaml:"micro_apps"`
-	Menus          []MenuNodeConfig    `yaml:"menus"`
-	Permissions    []PermissionConfig  `yaml:"permissions"`
-	DefaultRoles   []RoleConfig        `yaml:"default_roles"`
-	RPCPermissions []RPCPermission     `yaml:"rpc_permissions"`
+	Backstage      BackstageConfig      `yaml:"backstage"`
+	Auth           AuthConfig           `yaml:"auth"`
+	MicroApps      []MicroAppConfig     `yaml:"micro_apps"`
+	Menus          []MenuNodeConfig     `yaml:"menus"`
+	Permissions    []PermissionConfig   `yaml:"permissions"`
+	DefaultRoles   []RoleConfig         `yaml:"default_roles"`
+	RPCPermissions []RPCPermission      `yaml:"rpc_permissions"`
 
 	// flatMenus is populated by flatten() and used by AutoRegisterFromConfig.
 	flatMenus []MenuConfig
@@ -283,6 +307,26 @@ func expandConfig(cfg *Config) {
 	cfg.Infrastructure.Database.MigrationsDir = expandEnv(cfg.Infrastructure.Database.MigrationsDir)
 	cfg.Infrastructure.EventBus.Driver = expandEnv(cfg.Infrastructure.EventBus.Driver)
 	cfg.Infrastructure.EventBus.Addr = expandEnv(cfg.Infrastructure.EventBus.Addr)
+
+	cfg.Backstage.Namespace = expandEnv(cfg.Backstage.Namespace)
+	cfg.Backstage.Lifecycle = expandEnv(cfg.Backstage.Lifecycle)
+	cfg.Backstage.Owner = expandEnv(cfg.Backstage.Owner)
+	cfg.Backstage.System = expandEnv(cfg.Backstage.System)
+	cfg.Backstage.Description = expandEnv(cfg.Backstage.Description)
+	for i := range cfg.Backstage.Tags {
+		cfg.Backstage.Tags[i] = expandEnv(cfg.Backstage.Tags[i])
+	}
+	for i := range cfg.Backstage.Links {
+		cfg.Backstage.Links[i].URL = expandEnv(cfg.Backstage.Links[i].URL)
+		cfg.Backstage.Links[i].Title = expandEnv(cfg.Backstage.Links[i].Title)
+		cfg.Backstage.Links[i].Icon = expandEnv(cfg.Backstage.Links[i].Icon)
+	}
+	for k, v := range cfg.Backstage.Annotations {
+		cfg.Backstage.Annotations[k] = expandEnv(v)
+	}
+	for k, v := range cfg.Backstage.Labels {
+		cfg.Backstage.Labels[k] = expandEnv(v)
+	}
 
 	for i := range cfg.Auth.PublicRPCs {
 		cfg.Auth.PublicRPCs[i] = expandEnv(cfg.Auth.PublicRPCs[i])
@@ -429,6 +473,11 @@ func (cfg *Config) NewRegistrar() (server.GatewayRegistrar, error) {
 			MicroAppName:      m.MicroAppName,
 			RequirePermission: m.RequirePermission,
 		}))
+	}
+
+	// Pass Backstage config for automatic catalog entity generation.
+	if cfg.Backstage.Namespace != "" || cfg.Backstage.Owner != "" || cfg.Backstage.Lifecycle != "" {
+		opts = append(opts, WithBackstage(cfg.Backstage))
 	}
 
 	registrar := AutoRegister(cfg.Service.Name, opts...)

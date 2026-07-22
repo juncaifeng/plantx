@@ -694,6 +694,171 @@ export interface GetApplicationMicroAppsRequest {
     applicationId: string;
 }
 /**
+ * @generated from protobuf message plantx.registry.v1.BackstageEntity
+ */
+export interface BackstageEntity {
+    /**
+     * @generated from protobuf field: string api_version = 1
+     */
+    apiVersion: string;
+    /**
+     * @generated from protobuf field: plantx.registry.v1.BackstageEntityKind kind = 2
+     */
+    kind: BackstageEntityKind;
+    /**
+     * @generated from protobuf field: string name = 3
+     */
+    name: string;
+    /**
+     * @generated from protobuf field: string namespace = 4
+     */
+    namespace: string;
+    /**
+     * @generated from protobuf field: string yaml_content = 5
+     */
+    yamlContent: string;
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.RegisterBackstageEntitiesRequest
+ */
+export interface RegisterBackstageEntitiesRequest {
+    /**
+     * @generated from protobuf field: string service_name = 1
+     */
+    serviceName: string;
+    /**
+     * @generated from protobuf field: repeated plantx.registry.v1.BackstageEntity entities = 2
+     */
+    entities: BackstageEntity[];
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.RegisterBackstageEntitiesResponse
+ */
+export interface RegisterBackstageEntitiesResponse {
+    /**
+     * @generated from protobuf field: int32 registered_count = 1
+     */
+    registeredCount: number;
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.GetBackstageCatalogRequest
+ */
+export interface GetBackstageCatalogRequest {
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.GetBackstageCatalogResponse
+ */
+export interface GetBackstageCatalogResponse {
+    /**
+     * @generated from protobuf field: string yaml_content = 1
+     */
+    yamlContent: string;
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.GetDashboardRequest
+ */
+export interface GetDashboardRequest {
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.DashboardServiceStatus
+ */
+export interface DashboardServiceStatus {
+    /**
+     * @generated from protobuf field: string service_name = 1
+     */
+    serviceName: string;
+    /**
+     * @generated from protobuf field: plantx.registry.v1.ResourceStatus status = 2
+     */
+    status: ResourceStatus;
+    /**
+     * @generated from protobuf field: string grpc_host = 3
+     */
+    grpcHost: string;
+    /**
+     * @generated from protobuf field: string rest_prefix = 4
+     */
+    restPrefix: string;
+    /**
+     * @generated from protobuf field: int32 micro_app_count = 5
+     */
+    microAppCount: number;
+    /**
+     * @generated from protobuf field: string application_name = 6
+     */
+    applicationName: string;
+    /**
+     * @generated from protobuf field: string application_key = 7
+     */
+    applicationKey: string;
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.DashboardBackstageSummary
+ */
+export interface DashboardBackstageSummary {
+    /**
+     * @generated from protobuf field: int32 total_entities = 1
+     */
+    totalEntities: number;
+    /**
+     * @generated from protobuf field: int32 component_count = 2
+     */
+    componentCount: number;
+    /**
+     * @generated from protobuf field: int32 api_count = 3
+     */
+    apiCount: number;
+    /**
+     * @generated from protobuf field: int32 system_count = 4
+     */
+    systemCount: number;
+    /**
+     * @generated from protobuf field: int32 resource_count = 5
+     */
+    resourceCount: number;
+    /**
+     * @generated from protobuf field: int32 domain_count = 6
+     */
+    domainCount: number;
+}
+/**
+ * @generated from protobuf message plantx.registry.v1.GetDashboardResponse
+ */
+export interface GetDashboardResponse {
+    /**
+     * @generated from protobuf field: repeated plantx.registry.v1.DashboardServiceStatus services = 1
+     */
+    services: DashboardServiceStatus[];
+    /**
+     * @generated from protobuf field: plantx.registry.v1.DashboardBackstageSummary backstage_summary = 2
+     */
+    backstageSummary?: DashboardBackstageSummary;
+    /**
+     * @generated from protobuf field: int32 total_services = 3
+     */
+    totalServices: number;
+    /**
+     * @generated from protobuf field: int32 online_services = 4
+     */
+    onlineServices: number;
+    /**
+     * @generated from protobuf field: int32 offline_services = 5
+     */
+    offlineServices: number;
+    /**
+     * @generated from protobuf field: int32 total_micro_apps = 6
+     */
+    totalMicroApps: number;
+    /**
+     * @generated from protobuf field: int32 total_applications = 7
+     */
+    totalApplications: number;
+    /**
+     * @generated from protobuf field: int32 total_menus = 8
+     */
+    totalMenus: number;
+}
+/**
  * @generated from protobuf enum plantx.registry.v1.ApplicationStatus
  */
 export enum ApplicationStatus {
@@ -738,6 +903,35 @@ export enum ResourceStatus {
      * @generated from protobuf enum value: RESOURCE_STATUS_UPDATING = 5;
      */
     UPDATING = 5
+}
+/**
+ * @generated from protobuf enum plantx.registry.v1.BackstageEntityKind
+ */
+export enum BackstageEntityKind {
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_UNSPECIFIED = 0;
+     */
+    UNSPECIFIED = 0,
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_COMPONENT = 1;
+     */
+    COMPONENT = 1,
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_API = 2;
+     */
+    API = 2,
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_RESOURCE = 3;
+     */
+    RESOURCE = 3,
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_SYSTEM = 4;
+     */
+    SYSTEM = 4,
+    /**
+     * @generated from protobuf enum value: BACKSTAGE_ENTITY_KIND_DOMAIN = 5;
+     */
+    DOMAIN = 5
 }
 // @generated message type with reflection information, may provide speed optimized methods
 class Application$Type extends MessageType<Application> {
@@ -3166,6 +3360,594 @@ class GetApplicationMicroAppsRequest$Type extends MessageType<GetApplicationMicr
  * @generated MessageType for protobuf message plantx.registry.v1.GetApplicationMicroAppsRequest
  */
 export const GetApplicationMicroAppsRequest = new GetApplicationMicroAppsRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class BackstageEntity$Type extends MessageType<BackstageEntity> {
+    constructor() {
+        super("plantx.registry.v1.BackstageEntity", [
+            { no: 1, name: "api_version", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "kind", kind: "enum", T: () => ["plantx.registry.v1.BackstageEntityKind", BackstageEntityKind, "BACKSTAGE_ENTITY_KIND_"] },
+            { no: 3, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "namespace", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "yaml_content", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<BackstageEntity>): BackstageEntity {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.apiVersion = "";
+        message.kind = 0;
+        message.name = "";
+        message.namespace = "";
+        message.yamlContent = "";
+        if (value !== undefined)
+            reflectionMergePartial<BackstageEntity>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: BackstageEntity): BackstageEntity {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string api_version */ 1:
+                    message.apiVersion = reader.string();
+                    break;
+                case /* plantx.registry.v1.BackstageEntityKind kind */ 2:
+                    message.kind = reader.int32();
+                    break;
+                case /* string name */ 3:
+                    message.name = reader.string();
+                    break;
+                case /* string namespace */ 4:
+                    message.namespace = reader.string();
+                    break;
+                case /* string yaml_content */ 5:
+                    message.yamlContent = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: BackstageEntity, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string api_version = 1; */
+        if (message.apiVersion !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.apiVersion);
+        /* plantx.registry.v1.BackstageEntityKind kind = 2; */
+        if (message.kind !== 0)
+            writer.tag(2, WireType.Varint).int32(message.kind);
+        /* string name = 3; */
+        if (message.name !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.name);
+        /* string namespace = 4; */
+        if (message.namespace !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.namespace);
+        /* string yaml_content = 5; */
+        if (message.yamlContent !== "")
+            writer.tag(5, WireType.LengthDelimited).string(message.yamlContent);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.BackstageEntity
+ */
+export const BackstageEntity = new BackstageEntity$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RegisterBackstageEntitiesRequest$Type extends MessageType<RegisterBackstageEntitiesRequest> {
+    constructor() {
+        super("plantx.registry.v1.RegisterBackstageEntitiesRequest", [
+            { no: 1, name: "service_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "entities", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => BackstageEntity }
+        ]);
+    }
+    create(value?: PartialMessage<RegisterBackstageEntitiesRequest>): RegisterBackstageEntitiesRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.serviceName = "";
+        message.entities = [];
+        if (value !== undefined)
+            reflectionMergePartial<RegisterBackstageEntitiesRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RegisterBackstageEntitiesRequest): RegisterBackstageEntitiesRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string service_name */ 1:
+                    message.serviceName = reader.string();
+                    break;
+                case /* repeated plantx.registry.v1.BackstageEntity entities */ 2:
+                    message.entities.push(BackstageEntity.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RegisterBackstageEntitiesRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string service_name = 1; */
+        if (message.serviceName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.serviceName);
+        /* repeated plantx.registry.v1.BackstageEntity entities = 2; */
+        for (let i = 0; i < message.entities.length; i++)
+            BackstageEntity.internalBinaryWrite(message.entities[i], writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.RegisterBackstageEntitiesRequest
+ */
+export const RegisterBackstageEntitiesRequest = new RegisterBackstageEntitiesRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RegisterBackstageEntitiesResponse$Type extends MessageType<RegisterBackstageEntitiesResponse> {
+    constructor() {
+        super("plantx.registry.v1.RegisterBackstageEntitiesResponse", [
+            { no: 1, name: "registered_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<RegisterBackstageEntitiesResponse>): RegisterBackstageEntitiesResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.registeredCount = 0;
+        if (value !== undefined)
+            reflectionMergePartial<RegisterBackstageEntitiesResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RegisterBackstageEntitiesResponse): RegisterBackstageEntitiesResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* int32 registered_count */ 1:
+                    message.registeredCount = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RegisterBackstageEntitiesResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* int32 registered_count = 1; */
+        if (message.registeredCount !== 0)
+            writer.tag(1, WireType.Varint).int32(message.registeredCount);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.RegisterBackstageEntitiesResponse
+ */
+export const RegisterBackstageEntitiesResponse = new RegisterBackstageEntitiesResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetBackstageCatalogRequest$Type extends MessageType<GetBackstageCatalogRequest> {
+    constructor() {
+        super("plantx.registry.v1.GetBackstageCatalogRequest", []);
+    }
+    create(value?: PartialMessage<GetBackstageCatalogRequest>): GetBackstageCatalogRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<GetBackstageCatalogRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetBackstageCatalogRequest): GetBackstageCatalogRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GetBackstageCatalogRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.GetBackstageCatalogRequest
+ */
+export const GetBackstageCatalogRequest = new GetBackstageCatalogRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetBackstageCatalogResponse$Type extends MessageType<GetBackstageCatalogResponse> {
+    constructor() {
+        super("plantx.registry.v1.GetBackstageCatalogResponse", [
+            { no: 1, name: "yaml_content", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<GetBackstageCatalogResponse>): GetBackstageCatalogResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.yamlContent = "";
+        if (value !== undefined)
+            reflectionMergePartial<GetBackstageCatalogResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetBackstageCatalogResponse): GetBackstageCatalogResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string yaml_content */ 1:
+                    message.yamlContent = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GetBackstageCatalogResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string yaml_content = 1; */
+        if (message.yamlContent !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.yamlContent);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.GetBackstageCatalogResponse
+ */
+export const GetBackstageCatalogResponse = new GetBackstageCatalogResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetDashboardRequest$Type extends MessageType<GetDashboardRequest> {
+    constructor() {
+        super("plantx.registry.v1.GetDashboardRequest", []);
+    }
+    create(value?: PartialMessage<GetDashboardRequest>): GetDashboardRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<GetDashboardRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetDashboardRequest): GetDashboardRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GetDashboardRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.GetDashboardRequest
+ */
+export const GetDashboardRequest = new GetDashboardRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DashboardServiceStatus$Type extends MessageType<DashboardServiceStatus> {
+    constructor() {
+        super("plantx.registry.v1.DashboardServiceStatus", [
+            { no: 1, name: "service_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "status", kind: "enum", T: () => ["plantx.registry.v1.ResourceStatus", ResourceStatus, "RESOURCE_STATUS_"] },
+            { no: 3, name: "grpc_host", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 4, name: "rest_prefix", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 5, name: "micro_app_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 6, name: "application_name", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 7, name: "application_key", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<DashboardServiceStatus>): DashboardServiceStatus {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.serviceName = "";
+        message.status = 0;
+        message.grpcHost = "";
+        message.restPrefix = "";
+        message.microAppCount = 0;
+        message.applicationName = "";
+        message.applicationKey = "";
+        if (value !== undefined)
+            reflectionMergePartial<DashboardServiceStatus>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DashboardServiceStatus): DashboardServiceStatus {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string service_name */ 1:
+                    message.serviceName = reader.string();
+                    break;
+                case /* plantx.registry.v1.ResourceStatus status */ 2:
+                    message.status = reader.int32();
+                    break;
+                case /* string grpc_host */ 3:
+                    message.grpcHost = reader.string();
+                    break;
+                case /* string rest_prefix */ 4:
+                    message.restPrefix = reader.string();
+                    break;
+                case /* int32 micro_app_count */ 5:
+                    message.microAppCount = reader.int32();
+                    break;
+                case /* string application_name */ 6:
+                    message.applicationName = reader.string();
+                    break;
+                case /* string application_key */ 7:
+                    message.applicationKey = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: DashboardServiceStatus, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string service_name = 1; */
+        if (message.serviceName !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.serviceName);
+        /* plantx.registry.v1.ResourceStatus status = 2; */
+        if (message.status !== 0)
+            writer.tag(2, WireType.Varint).int32(message.status);
+        /* string grpc_host = 3; */
+        if (message.grpcHost !== "")
+            writer.tag(3, WireType.LengthDelimited).string(message.grpcHost);
+        /* string rest_prefix = 4; */
+        if (message.restPrefix !== "")
+            writer.tag(4, WireType.LengthDelimited).string(message.restPrefix);
+        /* int32 micro_app_count = 5; */
+        if (message.microAppCount !== 0)
+            writer.tag(5, WireType.Varint).int32(message.microAppCount);
+        /* string application_name = 6; */
+        if (message.applicationName !== "")
+            writer.tag(6, WireType.LengthDelimited).string(message.applicationName);
+        /* string application_key = 7; */
+        if (message.applicationKey !== "")
+            writer.tag(7, WireType.LengthDelimited).string(message.applicationKey);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.DashboardServiceStatus
+ */
+export const DashboardServiceStatus = new DashboardServiceStatus$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class DashboardBackstageSummary$Type extends MessageType<DashboardBackstageSummary> {
+    constructor() {
+        super("plantx.registry.v1.DashboardBackstageSummary", [
+            { no: 1, name: "total_entities", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 2, name: "component_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 3, name: "api_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 4, name: "system_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 5, name: "resource_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 6, name: "domain_count", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<DashboardBackstageSummary>): DashboardBackstageSummary {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.totalEntities = 0;
+        message.componentCount = 0;
+        message.apiCount = 0;
+        message.systemCount = 0;
+        message.resourceCount = 0;
+        message.domainCount = 0;
+        if (value !== undefined)
+            reflectionMergePartial<DashboardBackstageSummary>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DashboardBackstageSummary): DashboardBackstageSummary {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* int32 total_entities */ 1:
+                    message.totalEntities = reader.int32();
+                    break;
+                case /* int32 component_count */ 2:
+                    message.componentCount = reader.int32();
+                    break;
+                case /* int32 api_count */ 3:
+                    message.apiCount = reader.int32();
+                    break;
+                case /* int32 system_count */ 4:
+                    message.systemCount = reader.int32();
+                    break;
+                case /* int32 resource_count */ 5:
+                    message.resourceCount = reader.int32();
+                    break;
+                case /* int32 domain_count */ 6:
+                    message.domainCount = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: DashboardBackstageSummary, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* int32 total_entities = 1; */
+        if (message.totalEntities !== 0)
+            writer.tag(1, WireType.Varint).int32(message.totalEntities);
+        /* int32 component_count = 2; */
+        if (message.componentCount !== 0)
+            writer.tag(2, WireType.Varint).int32(message.componentCount);
+        /* int32 api_count = 3; */
+        if (message.apiCount !== 0)
+            writer.tag(3, WireType.Varint).int32(message.apiCount);
+        /* int32 system_count = 4; */
+        if (message.systemCount !== 0)
+            writer.tag(4, WireType.Varint).int32(message.systemCount);
+        /* int32 resource_count = 5; */
+        if (message.resourceCount !== 0)
+            writer.tag(5, WireType.Varint).int32(message.resourceCount);
+        /* int32 domain_count = 6; */
+        if (message.domainCount !== 0)
+            writer.tag(6, WireType.Varint).int32(message.domainCount);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.DashboardBackstageSummary
+ */
+export const DashboardBackstageSummary = new DashboardBackstageSummary$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class GetDashboardResponse$Type extends MessageType<GetDashboardResponse> {
+    constructor() {
+        super("plantx.registry.v1.GetDashboardResponse", [
+            { no: 1, name: "services", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => DashboardServiceStatus },
+            { no: 2, name: "backstage_summary", kind: "message", T: () => DashboardBackstageSummary },
+            { no: 3, name: "total_services", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 4, name: "online_services", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 5, name: "offline_services", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 6, name: "total_micro_apps", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 7, name: "total_applications", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 8, name: "total_menus", kind: "scalar", T: 5 /*ScalarType.INT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<GetDashboardResponse>): GetDashboardResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.services = [];
+        message.totalServices = 0;
+        message.onlineServices = 0;
+        message.offlineServices = 0;
+        message.totalMicroApps = 0;
+        message.totalApplications = 0;
+        message.totalMenus = 0;
+        if (value !== undefined)
+            reflectionMergePartial<GetDashboardResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: GetDashboardResponse): GetDashboardResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated plantx.registry.v1.DashboardServiceStatus services */ 1:
+                    message.services.push(DashboardServiceStatus.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                case /* plantx.registry.v1.DashboardBackstageSummary backstage_summary */ 2:
+                    message.backstageSummary = DashboardBackstageSummary.internalBinaryRead(reader, reader.uint32(), options, message.backstageSummary);
+                    break;
+                case /* int32 total_services */ 3:
+                    message.totalServices = reader.int32();
+                    break;
+                case /* int32 online_services */ 4:
+                    message.onlineServices = reader.int32();
+                    break;
+                case /* int32 offline_services */ 5:
+                    message.offlineServices = reader.int32();
+                    break;
+                case /* int32 total_micro_apps */ 6:
+                    message.totalMicroApps = reader.int32();
+                    break;
+                case /* int32 total_applications */ 7:
+                    message.totalApplications = reader.int32();
+                    break;
+                case /* int32 total_menus */ 8:
+                    message.totalMenus = reader.int32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: GetDashboardResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated plantx.registry.v1.DashboardServiceStatus services = 1; */
+        for (let i = 0; i < message.services.length; i++)
+            DashboardServiceStatus.internalBinaryWrite(message.services[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        /* plantx.registry.v1.DashboardBackstageSummary backstage_summary = 2; */
+        if (message.backstageSummary)
+            DashboardBackstageSummary.internalBinaryWrite(message.backstageSummary, writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        /* int32 total_services = 3; */
+        if (message.totalServices !== 0)
+            writer.tag(3, WireType.Varint).int32(message.totalServices);
+        /* int32 online_services = 4; */
+        if (message.onlineServices !== 0)
+            writer.tag(4, WireType.Varint).int32(message.onlineServices);
+        /* int32 offline_services = 5; */
+        if (message.offlineServices !== 0)
+            writer.tag(5, WireType.Varint).int32(message.offlineServices);
+        /* int32 total_micro_apps = 6; */
+        if (message.totalMicroApps !== 0)
+            writer.tag(6, WireType.Varint).int32(message.totalMicroApps);
+        /* int32 total_applications = 7; */
+        if (message.totalApplications !== 0)
+            writer.tag(7, WireType.Varint).int32(message.totalApplications);
+        /* int32 total_menus = 8; */
+        if (message.totalMenus !== 0)
+            writer.tag(8, WireType.Varint).int32(message.totalMenus);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message plantx.registry.v1.GetDashboardResponse
+ */
+export const GetDashboardResponse = new GetDashboardResponse$Type();
 /**
  * @generated ServiceType for protobuf service plantx.registry.v1.RegistryService
  */
@@ -3193,5 +3975,8 @@ export const RegistryService = new ServiceType("plantx.registry.v1.RegistryServi
     { name: "UpdateApplication", options: { "google.api.http": { put: "/api/registry/v1/applications/{id}", body: "*" }, "plantx.kit.authz.action": { service: "registry", resource: "application", operation: "update" } }, I: UpdateApplicationRequest, O: Application },
     { name: "DeleteApplication", options: { "google.api.http": { delete: "/api/registry/v1/applications/{id}" }, "plantx.kit.authz.action": { service: "registry", resource: "application", operation: "delete" } }, I: DeleteApplicationRequest, O: Empty },
     { name: "GetApplicationMenus", options: { "google.api.http": { get: "/api/registry/v1/applications/{application_id}/menus" }, "plantx.kit.authz.action": { service: "registry", resource: "application", operation: "read" } }, I: GetApplicationMenusRequest, O: MenuList },
-    { name: "GetApplicationMicroApps", options: { "google.api.http": { get: "/api/registry/v1/applications/{application_id}/micro-apps" }, "plantx.kit.authz.action": { service: "registry", resource: "application", operation: "read" } }, I: GetApplicationMicroAppsRequest, O: MicroAppList }
+    { name: "GetApplicationMicroApps", options: { "google.api.http": { get: "/api/registry/v1/applications/{application_id}/micro-apps" }, "plantx.kit.authz.action": { service: "registry", resource: "application", operation: "read" } }, I: GetApplicationMicroAppsRequest, O: MicroAppList },
+    { name: "RegisterBackstageEntities", options: { "google.api.http": { post: "/api/registry/v1/services/{service_name}/backstage-entities", body: "*" }, "plantx.kit.authz.action": { service: "registry", resource: "backstage", operation: "create" } }, I: RegisterBackstageEntitiesRequest, O: RegisterBackstageEntitiesResponse },
+    { name: "GetBackstageCatalog", options: { "google.api.http": { get: "/api/registry/v1/backstage/catalog-info.yaml" } }, I: GetBackstageCatalogRequest, O: GetBackstageCatalogResponse },
+    { name: "GetDashboard", options: { "google.api.http": { get: "/api/registry/v1/dashboard" }, "plantx.kit.authz.action": { service: "registry", resource: "dashboard", operation: "read" } }, I: GetDashboardRequest, O: GetDashboardResponse }
 ]);

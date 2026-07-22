@@ -193,3 +193,25 @@ RETURNING *;
 
 -- name: DeleteApplication :exec
 DELETE FROM applications WHERE id = $1;
+
+-- name: UpsertBackstageEntity :one
+INSERT INTO backstage_entities (
+    service_name,
+    entity_kind,
+    entity_name,
+    entity_namespace,
+    entity_yaml,
+    entity_json,
+    health_status
+) VALUES ($1, $2, $3, $4, $5, $6, 'unknown')
+ON CONFLICT (service_name, entity_kind, entity_namespace, entity_name) DO UPDATE SET
+    entity_yaml = EXCLUDED.entity_yaml,
+    entity_json = EXCLUDED.entity_json,
+    updated_at = now()
+RETURNING *;
+
+-- name: DeleteBackstageEntitiesByService :exec
+DELETE FROM backstage_entities WHERE service_name = $1;
+
+-- name: ListBackstageEntities :many
+SELECT * FROM backstage_entities ORDER BY entity_kind, entity_namespace, entity_name;

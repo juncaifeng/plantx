@@ -544,3 +544,112 @@ func toProtoServiceRoute(r *domain.ServiceRoute) *api.ServiceRoute {
 		Policy:       toProtoRoutePolicy(r.Policy),
 	}
 }
+
+func (h *Handler) RegisterBackstageEntities(ctx context.Context, req *api.RegisterBackstageEntitiesRequest) (*api.RegisterBackstageEntitiesResponse, error) {
+	entities := make([]*domain.BackstageEntity, 0, len(req.GetEntities()))
+	for _, e := range req.GetEntities() {
+		entities = append(entities, toDomainBackstageEntity(e))
+	}
+	count, err := h.registry.RegisterBackstageEntities(ctx, req.GetServiceName(), entities)
+	if err != nil {
+		return nil, err
+	}
+	return &api.RegisterBackstageEntitiesResponse{RegisteredCount: count}, nil
+}
+
+func (h *Handler) GetBackstageCatalog(ctx context.Context, _ *api.GetBackstageCatalogRequest) (*api.GetBackstageCatalogResponse, error) {
+	yaml, err := h.registry.GetBackstageCatalogYAML(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &api.GetBackstageCatalogResponse{YamlContent: yaml}, nil
+}
+
+func (h *Handler) GetDashboard(ctx context.Context, _ *api.GetDashboardRequest) (*api.GetDashboardResponse, error) {
+	services, summary, err := h.registry.GetDashboard(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := &api.GetDashboardResponse{
+		TotalServices:     summary.TotalServices,
+		OnlineServices:    summary.OnlineServices,
+		OfflineServices:   summary.OfflineServices,
+		TotalMicroApps:    summary.TotalMicroApps,
+		TotalApplications: summary.TotalApplications,
+		TotalMenus:        summary.TotalMenus,
+		BackstageSummary: &api.DashboardBackstageSummary{
+			TotalEntities:  summary.TotalEntities,
+			ComponentCount: summary.ComponentCount,
+			ApiCount:       summary.APICount,
+			SystemCount:    summary.SystemCount,
+			ResourceCount:  summary.ResourceCount,
+			DomainCount:    summary.DomainCount,
+		},
+	}
+
+	for _, svc := range services {
+		ds := &api.DashboardServiceStatus{
+			ServiceName:   svc.Name,
+			GrpcHost:      svc.GrpcHost,
+			RestPrefix:    svc.RestPrefix,
+			MicroAppCount: int32(len(svc.MicroApps)),
+		}
+		ds.Status = toProtoResourceStatus(svc.Status)
+		resp.Services = append(resp.Services, ds)
+	}
+
+	return resp, nil
+}
+
+func toDomainBackstageEntityKind(k api.BackstageEntityKind) domain.BackstageEntityKind {
+	switch k {
+	case api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_COMPONENT:
+		return domain.BackstageEntityKindComponent
+	case api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_API:
+		return domain.BackstageEntityKindAPI
+	case api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_RESOURCE:
+		return domain.BackstageEntityKindResource
+	case api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_SYSTEM:
+		return domain.BackstageEntityKindSystem
+	case api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_DOMAIN:
+		return domain.BackstageEntityKindDomain
+	default:
+		return domain.BackstageEntityKindComponent
+	}
+}
+
+func toProtoBackstageEntityKind(k domain.BackstageEntityKind) api.BackstageEntityKind {
+	switch k {
+	case domain.BackstageEntityKindComponent:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_COMPONENT
+	case domain.BackstageEntityKindAPI:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_API
+	case domain.BackstageEntityKindResource:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_RESOURCE
+	case domain.BackstageEntityKindSystem:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_SYSTEM
+	case domain.BackstageEntityKindDomain:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_DOMAIN
+	default:
+		return api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_COMPONENT
+	}
+}
+
+func toDomainBackstageEntity(e *api.BackstageEntity) *domain.BackstageEntity {
+	if e == nil {
+		return nil
+	}
+	ns := e.GetNamespace()
+	if ns == "" {
+		ns = "default"
+	}
+	return &domain.BackstageEntity{
+		Kind:        toDomainBackstageEntityKind(e.GetKind()),
+		Name:        e.GetName(),
+		Namespace:   ns,
+		YAMLContent: e.GetYamlContent(),
+		JSONContent: []byte("{}"),
+	}
+}
+

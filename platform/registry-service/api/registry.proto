@@ -282,6 +282,35 @@ service RegistryService {
       operation: "read"
     };
   }
+
+  rpc RegisterBackstageEntities(RegisterBackstageEntitiesRequest) returns (RegisterBackstageEntitiesResponse) {
+    option (google.api.http) = {
+      post: "/api/registry/v1/services/{service_name}/backstage-entities"
+      body: "*"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "registry"
+      resource: "backstage"
+      operation: "create"
+    };
+  }
+
+  rpc GetBackstageCatalog(GetBackstageCatalogRequest) returns (GetBackstageCatalogResponse) {
+    option (google.api.http) = {
+      get: "/api/registry/v1/backstage/catalog-info.yaml"
+    };
+  }
+
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {
+    option (google.api.http) = {
+      get: "/api/registry/v1/dashboard"
+    };
+    option (plantx.kit.authz.action) = {
+      service: "registry"
+      resource: "dashboard"
+      operation: "read"
+    };
+  }
 }
 
 enum ApplicationStatus {
@@ -526,4 +555,68 @@ message GetApplicationMenusRequest {
 
 message GetApplicationMicroAppsRequest {
   string application_id = 1;
+}
+
+enum BackstageEntityKind {
+  BACKSTAGE_ENTITY_KIND_UNSPECIFIED = 0;
+  BACKSTAGE_ENTITY_KIND_COMPONENT = 1;
+  BACKSTAGE_ENTITY_KIND_API = 2;
+  BACKSTAGE_ENTITY_KIND_RESOURCE = 3;
+  BACKSTAGE_ENTITY_KIND_SYSTEM = 4;
+  BACKSTAGE_ENTITY_KIND_DOMAIN = 5;
+}
+
+message BackstageEntity {
+  string api_version = 1;
+  BackstageEntityKind kind = 2;
+  string name = 3;
+  string namespace = 4;
+  string yaml_content = 5;
+}
+
+message RegisterBackstageEntitiesRequest {
+  string service_name = 1;
+  repeated BackstageEntity entities = 2;
+}
+
+message RegisterBackstageEntitiesResponse {
+  int32 registered_count = 1;
+}
+
+message GetBackstageCatalogRequest {}
+
+message GetBackstageCatalogResponse {
+  string yaml_content = 1;
+}
+
+message GetDashboardRequest {}
+
+message DashboardServiceStatus {
+  string service_name = 1;
+  ResourceStatus status = 2;
+  string grpc_host = 3;
+  string rest_prefix = 4;
+  int32 micro_app_count = 5;
+  string application_name = 6;
+  string application_key = 7;
+}
+
+message DashboardBackstageSummary {
+  int32 total_entities = 1;
+  int32 component_count = 2;
+  int32 api_count = 3;
+  int32 system_count = 4;
+  int32 resource_count = 5;
+  int32 domain_count = 6;
+}
+
+message GetDashboardResponse {
+  repeated DashboardServiceStatus services = 1;
+  DashboardBackstageSummary backstage_summary = 2;
+  int32 total_services = 3;
+  int32 online_services = 4;
+  int32 offline_services = 5;
+  int32 total_micro_apps = 6;
+  int32 total_applications = 7;
+  int32 total_menus = 8;
 }

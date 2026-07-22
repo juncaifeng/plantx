@@ -8,24 +8,52 @@ import (
 	"github.com/plantx/platform/registry-service/api"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 // Client is a gRPC client for the registry-service.
 type Client struct {
 	conn   *grpc.ClientConn
 	client api.RegistryServiceClient
+	token  string
 }
 
 // NewClient creates a client connected to the registry-service at addr.
-func NewClient(addr string) (*Client, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+func NewClient(addr string, opts ...ClientOption) (*Client, error) {
+	o := clientOptions{}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	dialOpts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	if o.token != "" {
+		dialOpts = append(dialOpts, grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, reply interface{}, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+			ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+o.token)
+			return invoker(ctx, method, req, reply, cc, opts...)
+		}))
+	}
+	conn, err := grpc.NewClient(addr, dialOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("dial registry-service %s: %w", addr, err)
 	}
 	return &Client{
 		conn:   conn,
 		client: api.NewRegistryServiceClient(conn),
+		token:  o.token,
 	}, nil
+}
+
+type clientOptions struct {
+	token string
+}
+
+// ClientOption configures the registry client.
+type ClientOption func(*clientOptions)
+
+// WithServiceToken sets a service-to-service token used for authentication.
+func WithServiceToken(token string) ClientOption {
+	return func(o *clientOptions) {
+		o.token = token
+	}
 }
 
 // RegisterApplication registers a new application with the registry.
@@ -106,6 +134,18 @@ func (c *Client) RegisterMenu(ctx context.Context, menu *api.Menu, applicationID
 		ApplicationKey:    applicationKey,
 		Status:            menu.GetStatus(),
 	})
+}
+
+// RegisterBackstageEntities registers Backstage catalog entities for a service.
+func (c *Client) RegisterBackstageEntities(ctx context.Context, serviceName string, entities []*api.BackstageEntity) (int32, error) {
+	resp, err := c.client.RegisterBackstageEntities(ctx, &api.RegisterBackstageEntitiesRequest{
+		ServiceName: serviceName,
+		Entities:    entities,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return resp.GetRegisteredCount(), nil
 }
 
 // Close closes the underlying gRPC connection.

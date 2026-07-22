@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/plantx/platform/registry-service/internal/domain"
 	"go.temporal.io/sdk/client"
@@ -227,4 +228,107 @@ func (r *Registry) SyncRoutes(ctx context.Context) ([]*domain.ServiceRoute, erro
 		})
 	}
 	return routes, nil
+}
+
+// RegisterBackstageEntities upserts multiple Backstage catalog entities for a service.
+func (r *Registry) RegisterBackstageEntities(ctx context.Context, serviceName string, entities []*domain.BackstageEntity) (int32, error) {
+	for _, entity := range entities {
+		entity.ServiceName = serviceName
+		if entity.Namespace == "" {
+			entity.Namespace = "default"
+		}
+		if _, err := r.repo.UpsertBackstageEntity(ctx, entity); err != nil {
+			return 0, fmt.Errorf("upsert backstage entity %s/%s: %w", entity.Kind, entity.Name, err)
+		}
+	}
+	return int32(len(entities)), nil
+}
+
+// GetBackstageCatalogYAML aggregates all entities into a single Backstage catalog-info YAML document.
+func (r *Registry) GetBackstageCatalogYAML(ctx context.Context) (string, error) {
+	entities, err := r.repo.ListBackstageEntities(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(entities) == 0 {
+		return "", nil
+	}
+	var sb strings.Builder
+	for i, entity := range entities {
+		if i > 0 {
+			sb.WriteString("---\n")
+		}
+		sb.WriteString(entity.YAMLContent)
+		if !strings.HasSuffix(entity.YAMLContent, "\n") {
+			sb.WriteString("\n")
+		}
+	}
+	return sb.String(), nil
+}
+
+// DashboardSummary holds aggregated counts for the dashboard overview.
+type DashboardSummary struct {
+	TotalServices      int32
+	OnlineServices     int32
+	OfflineServices    int32
+	TotalMicroApps     int32
+	TotalApplications  int32
+	TotalMenus         int32
+	TotalEntities      int32
+	ComponentCount     int32
+	APICount           int32
+	SystemCount        int32
+	ResourceCount      int32
+	DomainCount        int32
+}
+
+// GetDashboard returns aggregated service/backstage statistics.
+func (r *Registry) GetDashboard(ctx context.Context) ([]*domain.Service, *DashboardSummary, error) {
+	services, err := r.repo.ListServices(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list services: %w", err)
+	}
+
+	summary := &DashboardSummary{}
+	for _, svc := range services {
+		summary.TotalServices++
+		switch svc.Status {
+		case domain.ResourceStatusOnline:
+			summary.OnlineServices++
+		case domain.ResourceStatusOffline:
+			summary.OfflineServices++
+		}
+		summary.TotalMicroApps += int32(len(svc.MicroApps))
+	}
+
+	apps, err := r.repo.ListApplications(ctx)
+	if err == nil {
+		summary.TotalApplications = int32(len(apps))
+	}
+
+	menus, err := r.repo.ListMenus(ctx)
+	if err == nil {
+		summary.TotalMenus = int32(len(menus))
+	}
+
+	entities, err := r.repo.ListBackstageEntities(ctx)
+	if err == nil {
+		summary.TotalEntities = int32(len(entities))
+		for _, e := range entities {
+			switch e.Kind {
+			case domain.BackstageEntityKindComponent:
+				summary.ComponentCount++
+			case domain.BackstageEntityKindAPI:
+				summary.APICount++
+			case domain.BackstageEntityKindSystem:
+				summary.SystemCount++
+			case domain.BackstageEntityKindResource:
+				summary.ResourceCount++
+			case domain.BackstageEntityKindDomain:
+				summary.DomainCount++
+			}
+		}
+	}
+
+	return services, summary, nil
 }

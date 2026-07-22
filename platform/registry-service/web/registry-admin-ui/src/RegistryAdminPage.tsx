@@ -21,6 +21,7 @@ import {
   type Route,
 } from '@plantx/kit-sdk-api/registry';
 import { ApplicationsTab } from './ApplicationsTab';
+import { DashboardTab } from './DashboardTab';
 import { AttributesTab } from './AttributesTab';
 import { ConditionsTab } from './ConditionsTab';
 import { PermissionsTab } from './PermissionsTab';
@@ -29,6 +30,7 @@ import { RolesTab } from './RolesTab';
 import { RoutePoliciesTab } from './RoutePoliciesTab';
 
 type Section =
+  | 'dashboard'
   | 'applications'
   | 'menus'
   | 'routes'
@@ -38,6 +40,7 @@ type Section =
   | 'policies';
 
 const sectionTitles: Record<Section, string> = {
+  dashboard: 'Dashboard',
   applications: 'Applications',
   menus: 'Menus & Micro Apps',
   routes: 'Routes',
@@ -401,6 +404,8 @@ export function RegistryAdminPage() {
 
   const renderContent = () => {
     switch (activeSection) {
+      case 'dashboard':
+        return <DashboardTab />;
       case 'applications':
         return <ApplicationsTab />;
       case 'menus':

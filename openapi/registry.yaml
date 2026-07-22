@@ -168,6 +168,42 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/registry/v1/backstage/catalog-info.yaml:
+        get:
+            tags:
+                - RegistryService
+            operationId: RegistryService_GetBackstageCatalog
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetBackstageCatalogResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/registry/v1/dashboard:
+        get:
+            tags:
+                - RegistryService
+            operationId: RegistryService_GetDashboard
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetDashboardResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/registry/v1/menus:
         get:
             tags:
@@ -542,6 +578,36 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/registry/v1/services/{serviceName}/backstage-entities:
+        post:
+            tags:
+                - RegistryService
+            operationId: RegistryService_RegisterBackstageEntities
+            parameters:
+                - name: serviceName
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RegisterBackstageEntitiesRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RegisterBackstageEntitiesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/registry/v1/sync-routes:
         get:
             tags:
@@ -590,6 +656,20 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Application'
+        BackstageEntity:
+            type: object
+            properties:
+                apiVersion:
+                    type: string
+                kind:
+                    type: integer
+                    format: enum
+                name:
+                    type: string
+                namespace:
+                    type: string
+                yamlContent:
+                    type: string
         CreateMenuRequest:
             type: object
             properties:
@@ -615,6 +695,78 @@ components:
                 status:
                     type: integer
                     format: enum
+        DashboardBackstageSummary:
+            type: object
+            properties:
+                totalEntities:
+                    type: integer
+                    format: int32
+                componentCount:
+                    type: integer
+                    format: int32
+                apiCount:
+                    type: integer
+                    format: int32
+                systemCount:
+                    type: integer
+                    format: int32
+                resourceCount:
+                    type: integer
+                    format: int32
+                domainCount:
+                    type: integer
+                    format: int32
+        DashboardServiceStatus:
+            type: object
+            properties:
+                serviceName:
+                    type: string
+                status:
+                    type: integer
+                    format: enum
+                grpcHost:
+                    type: string
+                restPrefix:
+                    type: string
+                microAppCount:
+                    type: integer
+                    format: int32
+                applicationName:
+                    type: string
+                applicationKey:
+                    type: string
+        GetBackstageCatalogResponse:
+            type: object
+            properties:
+                yamlContent:
+                    type: string
+        GetDashboardResponse:
+            type: object
+            properties:
+                services:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DashboardServiceStatus'
+                backstageSummary:
+                    $ref: '#/components/schemas/DashboardBackstageSummary'
+                totalServices:
+                    type: integer
+                    format: int32
+                onlineServices:
+                    type: integer
+                    format: int32
+                offlineServices:
+                    type: integer
+                    format: int32
+                totalMicroApps:
+                    type: integer
+                    format: int32
+                totalApplications:
+                    type: integer
+                    format: int32
+                totalMenus:
+                    type: integer
+                    format: int32
         GoogleProtobufAny:
             type: object
             properties:
@@ -694,6 +846,21 @@ components:
                     type: integer
                     format: enum
                 sortOrder:
+                    type: integer
+                    format: int32
+        RegisterBackstageEntitiesRequest:
+            type: object
+            properties:
+                serviceName:
+                    type: string
+                entities:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BackstageEntity'
+        RegisterBackstageEntitiesResponse:
+            type: object
+            properties:
+                registeredCount:
                     type: integer
                     format: int32
         RegisterMicroAppRequest:

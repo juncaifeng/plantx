@@ -4,6 +4,12 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { RegistryService } from "./registry";
+import type { GetDashboardResponse } from "./registry";
+import type { GetDashboardRequest } from "./registry";
+import type { GetBackstageCatalogResponse } from "./registry";
+import type { GetBackstageCatalogRequest } from "./registry";
+import type { RegisterBackstageEntitiesResponse } from "./registry";
+import type { RegisterBackstageEntitiesRequest } from "./registry";
 import type { GetApplicationMicroAppsRequest } from "./registry";
 import type { GetApplicationMenusRequest } from "./registry";
 import type { DeleteApplicationRequest } from "./registry";
@@ -142,6 +148,18 @@ export interface IRegistryServiceClient {
      * @generated from protobuf rpc: GetApplicationMicroApps
      */
     getApplicationMicroApps(input: GetApplicationMicroAppsRequest, options?: RpcOptions): UnaryCall<GetApplicationMicroAppsRequest, MicroAppList>;
+    /**
+     * @generated from protobuf rpc: RegisterBackstageEntities
+     */
+    registerBackstageEntities(input: RegisterBackstageEntitiesRequest, options?: RpcOptions): UnaryCall<RegisterBackstageEntitiesRequest, RegisterBackstageEntitiesResponse>;
+    /**
+     * @generated from protobuf rpc: GetBackstageCatalog
+     */
+    getBackstageCatalog(input: GetBackstageCatalogRequest, options?: RpcOptions): UnaryCall<GetBackstageCatalogRequest, GetBackstageCatalogResponse>;
+    /**
+     * @generated from protobuf rpc: GetDashboard
+     */
+    getDashboard(input: GetDashboardRequest, options?: RpcOptions): UnaryCall<GetDashboardRequest, GetDashboardResponse>;
 }
 /**
  * @generated from protobuf service plantx.registry.v1.RegistryService
@@ -319,5 +337,26 @@ export class RegistryServiceClient implements IRegistryServiceClient, ServiceInf
     getApplicationMicroApps(input: GetApplicationMicroAppsRequest, options?: RpcOptions): UnaryCall<GetApplicationMicroAppsRequest, MicroAppList> {
         const method = this.methods[23], opt = this._transport.mergeOptions(options);
         return stackIntercept<GetApplicationMicroAppsRequest, MicroAppList>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: RegisterBackstageEntities
+     */
+    registerBackstageEntities(input: RegisterBackstageEntitiesRequest, options?: RpcOptions): UnaryCall<RegisterBackstageEntitiesRequest, RegisterBackstageEntitiesResponse> {
+        const method = this.methods[24], opt = this._transport.mergeOptions(options);
+        return stackIntercept<RegisterBackstageEntitiesRequest, RegisterBackstageEntitiesResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: GetBackstageCatalog
+     */
+    getBackstageCatalog(input: GetBackstageCatalogRequest, options?: RpcOptions): UnaryCall<GetBackstageCatalogRequest, GetBackstageCatalogResponse> {
+        const method = this.methods[25], opt = this._transport.mergeOptions(options);
+        return stackIntercept<GetBackstageCatalogRequest, GetBackstageCatalogResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: GetDashboard
+     */
+    getDashboard(input: GetDashboardRequest, options?: RpcOptions): UnaryCall<GetDashboardRequest, GetDashboardResponse> {
+        const method = this.methods[26], opt = this._transport.mergeOptions(options);
+        return stackIntercept<GetDashboardRequest, GetDashboardResponse>("unary", this._transport, method, opt, input);
     }
 }

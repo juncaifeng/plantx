@@ -13,11 +13,7 @@ paths:
         post:
             tags:
                 - VectorModelService
-            description: |-
-                Embed produces an embedding vector using the specified model.
-                 It is the unified access point: caller provides model_id + input text,
-                 service routes to the correct provider (OpenAI-compatible API) and returns
-                 the vector.
+            description: Embed produces an embedding vector using the specified model.
             operationId: VectorModelService_Embed
             requestBody:
                 content:

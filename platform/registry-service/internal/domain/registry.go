@@ -89,6 +89,29 @@ type Menu struct {
 	Status            ResourceStatus
 }
 
+// BackstageEntityKind represents the kind of a Backstage catalog entity.
+type BackstageEntityKind string
+
+const (
+	BackstageEntityKindComponent BackstageEntityKind = "Component"
+	BackstageEntityKindAPI       BackstageEntityKind = "API"
+	BackstageEntityKindResource  BackstageEntityKind = "Resource"
+	BackstageEntityKindSystem    BackstageEntityKind = "System"
+	BackstageEntityKindDomain    BackstageEntityKind = "Domain"
+)
+
+// BackstageEntity represents a Backstage catalog entity stored in the registry.
+type BackstageEntity struct {
+	ID             string
+	ServiceName    string
+	Kind           BackstageEntityKind
+	Name           string
+	Namespace      string
+	YAMLContent    string
+	JSONContent    []byte
+	HealthStatus   string
+}
+
 // Repository defines persistence operations for the registry.
 type Repository interface {
 	// Applications
@@ -125,4 +148,9 @@ type Repository interface {
 	SetRoutePolicy(ctx context.Context, serviceID string, policy *RoutePolicy) (*RoutePolicy, error)
 	DeleteRoutePolicy(ctx context.Context, serviceID string) error
 	ListRoutePolicies(ctx context.Context) (map[string]*RoutePolicy, error)
+
+	// Backstage entities
+	UpsertBackstageEntity(ctx context.Context, entity *BackstageEntity) (*BackstageEntity, error)
+	DeleteBackstageEntitiesByService(ctx context.Context, serviceName string) error
+	ListBackstageEntities(ctx context.Context) ([]*BackstageEntity, error)
 }

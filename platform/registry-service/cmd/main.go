@@ -13,6 +13,7 @@ import (
 
 func main() {
 	bootstrap.MustStart("registry-service", bootstrap.Options{
+		EnvPrefix: "REGISTRY",
 		DisableEventBus: true,
 
 		NewInMemoryRepo: func() any {

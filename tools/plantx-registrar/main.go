@@ -109,7 +109,7 @@ type registrar struct {
 }
 
 func (r *registrar) register(ctx context.Context) error {
-	client, err := gateway.NewClient(r.cfg.Service.RegistryAddr)
+	client, err := gateway.NewClient(r.cfg.Service.RegistryAddr, gateway.WithServiceToken(os.Getenv("IAM_SERVICE_TOKEN")))
 	if err != nil {
 		return fmt.Errorf("connect to registry: %w", err)
 	}
@@ -166,6 +166,10 @@ func (r *registrar) register(ctx context.Context) error {
 			menuIDs[m.LabelKey] = created.GetId()
 		}
 		log.Printf("menu registered: %s", m.LabelKey)
+	}
+
+	if err := r.registerBackstageEntities(ctx, client); err != nil {
+		log.Printf("warning: register backstage entities: %v", err)
 	}
 
 	return nil
@@ -226,6 +230,33 @@ func (r *registrar) deregister(ctx context.Context) error {
 		}
 	}
 	return r.client.Close()
+}
+
+func (r *registrar) registerBackstageEntities(ctx context.Context, client *gateway.Client) error {
+	// Build a minimal Application reference for BuildBackstageEntities.
+	var app *gateway.Application
+	if r.cfg.Application.Key != "" {
+		app = &gateway.Application{
+			Key:         r.cfg.Application.Key,
+			Name:        r.cfg.Application.Name,
+			Description: r.cfg.Application.Description,
+		}
+	}
+
+	entities := gateway.BuildBackstageEntities(
+		r.cfg.Service.Name,
+		r.cfg.Service.RESTPrefix,
+		app,
+		&r.cfg.Backstage,
+	)
+	if len(entities) == 0 {
+		return nil
+	}
+	if _, err := client.RegisterBackstageEntities(ctx, r.cfg.Service.Name, entities); err != nil {
+		return fmt.Errorf("register backstage entities: %w", err)
+	}
+	log.Printf("backstage entities registered: %d", len(entities))
+	return nil
 }
 
 func (r *registrar) ensureApplication(ctx context.Context, client *gateway.Client, app gateway.ApplicationConfig) (*registryapi.Application, error) {

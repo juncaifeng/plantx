@@ -27,7 +27,7 @@ function render(props: QiankunProps) {
   };
   const initialPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/registry')
     ? window.location.pathname
-    : '/admin/registry/applications';
+    : '/admin/registry/dashboard';
   const root = ReactDOM.createRoot(container);
   root.render(
     <ConfigProvider>

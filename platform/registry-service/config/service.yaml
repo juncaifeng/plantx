@@ -42,6 +42,8 @@ auth:
     - /plantx.registry.v1.RegistryService/DeleteApplication
     - /plantx.registry.v1.RegistryService/GetApplicationMenus
     - /plantx.registry.v1.RegistryService/GetApplicationMicroApps
+    - /plantx.registry.v1.RegistryService/RegisterBackstageEntities
+    - /plantx.registry.v1.RegistryService/GetBackstageCatalog
 
 permissions:
   - name: registry:read

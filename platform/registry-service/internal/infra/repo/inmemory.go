@@ -13,23 +13,25 @@ import (
 // InMemoryRepo is an in-memory implementation of domain.Repository for local
 // development and testing. It is not durable and does not survive restarts.
 type InMemoryRepo struct {
-	mu           sync.RWMutex
-	applications map[string]*domain.Application
-	services     map[string]*domain.Service
-	microApps    map[string]*domain.MicroApp
-	menus        map[string]*domain.Menu
-	policies     map[string]*domain.RoutePolicy
-	menuOrder    int32
+	mu              sync.RWMutex
+	applications    map[string]*domain.Application
+	services        map[string]*domain.Service
+	microApps       map[string]*domain.MicroApp
+	menus           map[string]*domain.Menu
+	policies        map[string]*domain.RoutePolicy
+	backstageEntities map[string]*domain.BackstageEntity
+	menuOrder       int32
 }
 
 // NewInMemoryRepo creates a new InMemoryRepo.
 func NewInMemoryRepo() *InMemoryRepo {
 	return &InMemoryRepo{
-		applications: make(map[string]*domain.Application),
-		services:     make(map[string]*domain.Service),
-		microApps:    make(map[string]*domain.MicroApp),
-		menus:        make(map[string]*domain.Menu),
-		policies:     make(map[string]*domain.RoutePolicy),
+		applications:      make(map[string]*domain.Application),
+		services:          make(map[string]*domain.Service),
+		microApps:         make(map[string]*domain.MicroApp),
+		menus:             make(map[string]*domain.Menu),
+		policies:          make(map[string]*domain.RoutePolicy),
+		backstageEntities: make(map[string]*domain.BackstageEntity),
 	}
 }
 
@@ -246,6 +248,19 @@ func (r *InMemoryRepo) ListServices(_ context.Context) ([]*domain.Service, error
 		out = append(out, svc)
 	}
 	return out, nil
+}
+
+// UpdateServiceStatus updates the status of a service by name.
+func (r *InMemoryRepo) UpdateServiceStatus(_ context.Context, name string, status domain.ResourceStatus) (*domain.Service, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	svc, ok := r.findServiceByName(name)
+	if !ok {
+		return nil, nil
+	}
+	svc.Status = status
+	return svc, nil
 }
 
 // RegisterMicroApp registers a micro-app manifest for a service by name.
@@ -542,4 +557,51 @@ func (r *InMemoryRepo) applicationKeyLocked(id string) string {
 		return app.Key
 	}
 	return ""
+}
+
+func (r *InMemoryRepo) UpsertBackstageEntity(_ context.Context, entity *domain.BackstageEntity) (*domain.BackstageEntity, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if entity == nil {
+		return nil, nil
+	}
+	if entity.ID == "" {
+		entity.ID = uuid.New().String()
+	}
+	key := fmt.Sprintf("%s/%s/%s", entity.ServiceName, entity.Kind, entity.Name)
+	if entity.Namespace != "" {
+		key = fmt.Sprintf("%s/%s/%s/%s", entity.ServiceName, entity.Namespace, entity.Kind, entity.Name)
+	}
+	r.backstageEntities[key] = entity
+	return entity, nil
+}
+
+func (r *InMemoryRepo) DeleteBackstageEntitiesByService(_ context.Context, serviceName string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for key, entity := range r.backstageEntities {
+		if entity.ServiceName == serviceName {
+			delete(r.backstageEntities, key)
+		}
+	}
+	return nil
+}
+
+func (r *InMemoryRepo) ListBackstageEntities(_ context.Context) ([]*domain.BackstageEntity, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	entities := make([]*domain.BackstageEntity, 0, len(r.backstageEntities))
+	for _, entity := range r.backstageEntities {
+		entities = append(entities, entity)
+	}
+	sort.Slice(entities, func(i, j int) bool {
+		if string(entities[i].Kind) != string(entities[j].Kind) {
+			return string(entities[i].Kind) < string(entities[j].Kind)
+		}
+		return entities[i].Name < entities[j].Name
+	})
+	return entities, nil
 }

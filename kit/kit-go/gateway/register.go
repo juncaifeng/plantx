@@ -81,6 +81,7 @@ type options struct {
 	microApps    []*MicroApp
 	menus        []*Menu
 	application  *Application
+	backstage    *BackstageConfig
 }
 
 // Option configures AutoRegister.
@@ -143,6 +144,14 @@ func WithRegistryAddr(addr string) Option {
 // WithGatewayAddr is a deprecated alias for WithRegistryAddr.
 func WithGatewayAddr(addr string) Option {
 	return WithRegistryAddr(addr)
+}
+
+// WithBackstage attaches Backstage catalog metadata used to auto-derive
+// catalog entities (Component, API, System, Resource) during registration.
+func WithBackstage(cfg BackstageConfig) Option {
+	return func(o *options) {
+		o.backstage = &cfg
+	}
 }
 
 type registrar struct {
@@ -217,7 +226,191 @@ func (r *registrar) Register(ctx context.Context) error {
 			menuIDs[m.LabelKey] = created.GetId()
 		}
 	}
+
+	if err := r.registerBackstageEntities(ctx, client); err != nil {
+		_ = client.Close()
+		return fmt.Errorf("register backstage entities: %w", err)
+	}
+
 	return nil
+}
+
+func (r *registrar) registerBackstageEntities(ctx context.Context, client *Client) error {
+	entities := r.buildBackstageEntities()
+	if len(entities) == 0 {
+		return nil
+	}
+	if _, err := client.RegisterBackstageEntities(ctx, r.serviceName, entities); err != nil {
+		return fmt.Errorf("register: %w", err)
+	}
+	return nil
+}
+
+// buildBackstageEntities derives Backstage catalog entities from the service config.
+// It produces at minimum a Component entity for the service, and optionally API,
+// System, and Resource entities when the relevant metadata is available.
+func (r *registrar) buildBackstageEntities() []*api.BackstageEntity {
+	return BuildBackstageEntities(r.serviceName, r.opts.restPrefix, r.opts.application, r.opts.backstage)
+}
+
+// BuildBackstageEntities derives Backstage catalog entities from service metadata.
+// It generates YAML content conforming to the Backstage catalog-info.yaml format.
+// This is a public helper used by both the embedded registrar and sidecar mode.
+func BuildBackstageEntities(serviceName, restPrefix string, app *Application, bs *BackstageConfig) []*api.BackstageEntity {
+	if bs == nil {
+		return nil
+	}
+
+	ns := bs.Namespace
+	if ns == "" {
+		ns = "default"
+	}
+
+	var entities []*api.BackstageEntity
+
+	// 1. Component: the service itself.
+	entities = append(entities, &api.BackstageEntity{
+		ApiVersion:  "backstage.io/v1alpha1",
+		Kind:        api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_COMPONENT,
+		Name:        serviceName,
+		Namespace:   ns,
+		YamlContent: buildComponentYAML(serviceName, ns, bs),
+	})
+
+	// 2. API entity for the REST API.
+	if restPrefix != "" {
+		entities = append(entities, &api.BackstageEntity{
+			ApiVersion:  "backstage.io/v1alpha1",
+			Kind:        api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_API,
+			Name:        serviceName + "-api",
+			Namespace:   ns,
+			YamlContent: buildAPIYAML(serviceName, ns, restPrefix, bs),
+		})
+	}
+
+	// 3. System entity derived from the application.
+	if app != nil && app.Key != "" {
+		entities = append(entities, &api.BackstageEntity{
+			ApiVersion:  "backstage.io/v1alpha1",
+			Kind:        api.BackstageEntityKind_BACKSTAGE_ENTITY_KIND_SYSTEM,
+			Name:        app.Key,
+			Namespace:   ns,
+			YamlContent: buildSystemYAML(app.Key, app.Name, app.Description, ns, bs),
+		})
+	}
+
+	return entities
+}
+
+func buildComponentYAML(name, ns string, bs *BackstageConfig) string {
+	return fmt.Sprintf(`apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: %s
+  namespace: %s
+  title: "%s"
+  description: "%s"
+  annotations:%s
+  labels:%s
+  tags:%s
+  links:%s
+spec:
+  type: service
+  lifecycle: %s
+  owner: %s
+`, name, ns, bs.Description, bs.Description,
+		mapToYAML("    ", bs.Annotations),
+		mapToYAML("    ", bs.Labels),
+		sliceToYAMLTags(bs.Tags),
+		linksToYAML(bs.Links),
+		bs.Lifecycle, bs.Owner)
+}
+
+func buildAPIYAML(name, ns, restPrefix string, bs *BackstageConfig) string {
+	return fmt.Sprintf(`apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: %s-api
+  namespace: %s
+  title: "%s API"
+  description: "REST API for %s"
+  annotations:%s
+  tags:%s
+spec:
+  type: openapi
+  lifecycle: %s
+  owner: %s
+  definition:
+    $text: %s
+`, name, ns, name, name,
+		mapToYAML("    ", bs.Annotations),
+		sliceToYAMLTags(bs.Tags),
+		bs.Lifecycle, bs.Owner, restPrefix)
+}
+
+func buildSystemYAML(key, appName, desc, ns string, bs *BackstageConfig) string {
+	title := appName
+	if title == "" {
+		title = key
+	}
+	d := desc
+	if d == "" {
+		d = "System: " + key
+	}
+	return fmt.Sprintf(`apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: %s
+  namespace: %s
+  title: "%s"
+  description: "%s"
+  annotations:%s
+  tags:%s
+spec:
+  owner: %s
+`, key, ns, title, d,
+		mapToYAML("    ", bs.Annotations),
+		sliceToYAMLTags(bs.Tags),
+		bs.Owner)
+}
+
+func mapToYAML(indent string, m map[string]string) string {
+	if len(m) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for k, v := range m {
+		sb.WriteString(fmt.Sprintf("\n%s%s: %q", indent, k, v))
+	}
+	return sb.String()
+}
+
+func sliceToYAMLTags(tags []string) string {
+	if len(tags) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for _, t := range tags {
+		sb.WriteString(fmt.Sprintf("\n    - %s", t))
+	}
+	return sb.String()
+}
+
+func linksToYAML(links []BackstageLinkConfig) string {
+	if len(links) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for _, l := range links {
+		sb.WriteString(fmt.Sprintf("\n    - url: %s", l.URL))
+		if l.Title != "" {
+			sb.WriteString(fmt.Sprintf("\n      title: %q", l.Title))
+		}
+		if l.Icon != "" {
+			sb.WriteString(fmt.Sprintf("\n      icon: %s", l.Icon))
+		}
+	}
+	return sb.String()
 }
 
 func (r *registrar) ensureApplication(ctx context.Context, client *Client, app *Application) (*api.Application, error) {

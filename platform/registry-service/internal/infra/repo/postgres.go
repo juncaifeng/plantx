@@ -628,3 +628,53 @@ func nullString(s string) sql.NullString {
 	}
 	return sql.NullString{String: s, Valid: true}
 }
+
+func (r *PostgresRepo) UpsertBackstageEntity(ctx context.Context, entity *domain.BackstageEntity) (*domain.BackstageEntity, error) {
+	if entity == nil {
+		return nil, nil
+	}
+	row, err := r.queries.UpsertBackstageEntity(ctx, sqlc.UpsertBackstageEntityParams{
+		ServiceName:    entity.ServiceName,
+		EntityKind:     string(entity.Kind),
+		EntityName:     entity.Name,
+		EntityNamespace: entity.Namespace,
+		EntityYaml:     entity.YAMLContent,
+		EntityJson:     entity.JSONContent,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("upsert backstage entity: %w", err)
+	}
+	return toDomainBackstageEntity(row), nil
+}
+
+func (r *PostgresRepo) DeleteBackstageEntitiesByService(ctx context.Context, serviceName string) error {
+	if err := r.queries.DeleteBackstageEntitiesByService(ctx, serviceName); err != nil {
+		return fmt.Errorf("delete backstage entities for service %q: %w", serviceName, err)
+	}
+	return nil
+}
+
+func (r *PostgresRepo) ListBackstageEntities(ctx context.Context) ([]*domain.BackstageEntity, error) {
+	rows, err := r.queries.ListBackstageEntities(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list backstage entities: %w", err)
+	}
+	entities := make([]*domain.BackstageEntity, 0, len(rows))
+	for _, row := range rows {
+		entities = append(entities, toDomainBackstageEntity(row))
+	}
+	return entities, nil
+}
+
+func toDomainBackstageEntity(row sqlc.BackstageEntity) *domain.BackstageEntity {
+	return &domain.BackstageEntity{
+		ID:           row.ID.String(),
+		ServiceName:  row.ServiceName,
+		Kind:         domain.BackstageEntityKind(row.EntityKind),
+		Name:         row.EntityName,
+		Namespace:    row.EntityNamespace,
+		YAMLContent:  row.EntityYaml,
+		JSONContent:  row.EntityJson,
+		HealthStatus: row.HealthStatus,
+	}
+}
